@@ -1,4 +1,5 @@
 import { t } from '../i18n/t'
+import type { StationId } from '../stations/types'
 
 // Valeurs fictives greybox
 const ENERGY = 100
@@ -16,10 +17,10 @@ function Gauge({ label, value }: { label: string; value: number }) {
   )
 }
 
-export default function Hud() {
+export default function Hud({ station }: { station: StationId }) {
   return (
     <header className="hud">
-      <div className="hud-title">{t('hud.station')}</div>
+      <div className="hud-title">{t(station === 'citadel' ? 'hud.station.citadel' : 'hud.station.outpost')}</div>
       <div className="hud-row">
         <Gauge label={t('hud.energy')} value={ENERGY} />
         <Gauge label={t('hud.battery')} value={BATTERY} />
