@@ -29,7 +29,7 @@ final class StationController
             json_out(['ok' => true] + Station::run($uid, $action));
         } catch (LedgerException | GameException $ex) {
             $status = match ($ex->errorCode) {
-                'insufficient_funds', 'relay_not_ready' => 409,
+                'insufficient_funds', 'relay_not_ready', 'fault_active' => 409,
                 'no_user' => 403,
                 default => 500,
             };

@@ -5,6 +5,7 @@ use App\Core\Router;
 use Hq\Controllers\AuthController;
 use Hq\Controllers\DashboardController;
 use Hq\Controllers\EconomyController;
+use Hq\Controllers\FaultController;
 use Hq\Controllers\InvitationController;
 use Hq\Controllers\StaffController;
 
@@ -47,3 +48,11 @@ Router::post('/economie/joueur/{id}/ajustement', [EconomyController::class, 'adj
 Router::post('/economie/ajustement/{id}/retirer', [EconomyController::class, 'cancel'], ['staff', 'perm:hq.economy.adjust.request']);
 Router::get('/economie/ajustement/{id}/decision', [EconomyController::class, 'decisionForm'], ['staff', 'perm:hq.economy.adjust.approve']);
 Router::post('/economie/ajustement/{id}/decision', [EconomyController::class, 'decide'], ['staff', 'perm:hq.economy.adjust.approve']);
+
+// Pannes de réacteur (0.1b). Le HQ demande, un autre compte approuve, le JEU active.
+Router::get('/pannes', [FaultController::class, 'index'], ['staff', 'perm:hq.station.fault.view']);
+Router::get('/pannes/joueur/{id}', [FaultController::class, 'form'], ['staff', 'perm:hq.station.fault.request']);
+Router::post('/pannes/joueur/{id}', [FaultController::class, 'request'], ['staff', 'perm:hq.station.fault.request']);
+Router::post('/pannes/{id}/retirer', [FaultController::class, 'cancel'], ['staff', 'perm:hq.station.fault.request']);
+Router::get('/pannes/{id}/decision', [FaultController::class, 'decisionForm'], ['staff', 'perm:hq.station.fault.approve']);
+Router::post('/pannes/{id}/decision', [FaultController::class, 'decide'], ['staff', 'perm:hq.station.fault.approve']);

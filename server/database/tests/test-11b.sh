@@ -183,7 +183,7 @@ sql "UPDATE stations SET last_extracted_at = UTC_TIMESTAMP() - INTERVAL 95 SECON
 req GET /api/station
 J=$(cat "$BODY")
 check "API : 200, metal = 43 (40 + 3 en attente)" "200/43/3" "$CODE/$(num metal "$J")/$(num pending "$J")"
-check "API : champs historiques inchanges (capacite, relais, energie, extracteur actif)" "200/oui/oui/oui" "$(num capacity "$J")/$(yn grep -q '"state":"repaired"' <<<"$J")/$(yn grep -q '"active":true' <<<"$J")/$(yn grep -q '"margin":10' <<<"$J")"
+check "API : champs historiques inchanges (capacite, relais, energie, extracteur actif)" "200/oui/oui/oui" "$(num capacity "$J")/$(yn grep -q '"state":"repaired"' <<<"$J")/$(yn grep -q '"active":true' <<<"$J")/$(yn grep -q '"margin":2[,}]' <<<"$J")"
 check "API : la lecture n'a rien ecrit au registre" "40/1" "$(wal $IDF)/$(ent $IDF)"
 
 # --- H. Le rapprochement ne voit aucune anomalie due aux extractions en attente

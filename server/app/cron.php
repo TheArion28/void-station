@@ -20,6 +20,7 @@ require BASE_PATH . '/app/bootstrap.php';
 use App\Core\Db;
 use App\Core\Logger;
 use App\Game\AdjustmentApplier;
+use App\Game\FaultActivator;
 use App\Game\Reconciliation;
 use App\Services\MailTemplates;
 use App\Services\Mailer;
@@ -40,6 +41,7 @@ $failed = 0;
 $purged = 0;
 $adjApplied = 0;
 $adjFailed = 0;
+$faultsHandled = 0;
 $recon = null;
 $status = 'ok';
 
@@ -90,6 +92,15 @@ try {
     Logger::error('adjustments_failed', ['err' => $ex->getMessage()]);
 }
 
+// Pannes de réacteur approuvées par le HQ : expiration, péremption, activation (étape indépendante)
+try {
+    $f = FaultActivator::run();
+    $faultsHandled = $f['processed'] + $f['expired'] + $f['stale'];
+} catch (Throwable $ex) {
+    $status = 'error';
+    Logger::error('faults_failed', ['err' => $ex->getMessage()]);
+}
+
 // Rapprochement quotidien du registre
 try {
     if ($forceReconcile || Reconciliation::dueNow()) {
@@ -100,11 +111,11 @@ try {
     Logger::error('reconciliation_cron_failed', ['err' => $ex->getMessage()]);
 }
 
-$summary = "mails=$sent echecs=$failed purges=$purged ajust=$adjApplied/$adjFailed";
+$summary = "mails=$sent echecs=$failed purges=$purged ajust=$adjApplied/$adjFailed pannes=$faultsHandled";
 if ($recon !== null) {
     $summary .= ' rapprochement=' . $recon['status'] . ':' . $recon['anomalies'];
 }
-if ($force || $sent + $failed + $purged + $adjApplied + $adjFailed > 0 || $recon !== null || $status === 'error') {
+if ($force || $sent + $failed + $purged + $adjApplied + $adjFailed + $faultsHandled > 0 || $recon !== null || $status === 'error') {
     try {
         Db::insert('cron_runs', [
             'task' => 'cron', 'host' => $host, 'started_at' => gmdate('Y-m-d H:i:s', $started),

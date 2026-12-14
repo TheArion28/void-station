@@ -28,6 +28,9 @@ final class View
         'player' => 'Joueur',
         'adjust_form' => 'Ajustement de métal',
         'adjust_decision' => 'Décision sur un ajustement',
+        'faults' => 'Pannes de réacteur',
+        'fault_form' => 'Panne de réacteur',
+        'fault_decision' => 'Décision sur une panne',
     ];
 
     public static function render(string $template, array $vars = [], int $status = 200): string

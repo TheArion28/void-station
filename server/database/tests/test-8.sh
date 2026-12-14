@@ -78,7 +78,7 @@ check "etat de la station" 200 "$CODE"
 check "relais en panne au depart" broken "$(js state)"
 check "metal initial 40 sur 200" "40/200" "$(jn metal)/$(jn capacity)"
 check "extracteur eteint" oui "$(yn has '"active":false')"
-check "energie : production 30, demande 8, marge 22" "30/8/22" "$(jn production)/$(jn demand)/$(jn margin)"
+check "energie : production 30, demande 16 (8+5+3), marge 14" "30/16/14" "$(jn production)/$(jn demand)/$(jn margin)"
 $LCLI apply $IDC -5 extraction "test-idor-0001" >/dev/null
 req GET "/api/station?user_id=$IDC&uid=$IDC"
 check "IDOR : un identifiant dans la requete est ignore (A voit 40, pas les 35 de C)" "200/40" "$CODE/$(jn metal)"
@@ -107,7 +107,7 @@ check "fin de reparation (apres 3 min)" repaired "$(js state)"
 req POST /api/station/extract
 check "extracteur lance" 200 "$CODE"
 check "extracteur : actif, solde inchange" "oui/20" "$(yn has '"active":true')/$(jn metal)"
-check "energie avec extracteur : demande 20, marge 10" "20/10" "$(jn demand)/$(jn margin)"
+check "energie avec extracteur : demande 28 (8+5+12+3), marge 2" "28/2" "$(jn demand)/$(jn margin)"
 req POST /api/station/extract
 check "extracteur : second lancement sans effet" oui "$(yn has '"already":true')"
 

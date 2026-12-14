@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 use Hq\Labels;
+use Hq\Security\Rbac;
 
 /** @var array $p */
 /** @var list<array> $entries */
@@ -27,6 +28,9 @@ use Hq\Labels;
   <p class="alert warn" role="status">Un ajustement est déjà en cours pour ce joueur (<?= e(((int) $openAdj['delta'] > 0 ? '+' : '') . $openAdj['delta']) ?>, <?= e(Labels::status((string) $openAdj['status'])) ?>).</p>
 <?php elseif ($canRequest && $p['status'] === 'active' && $p['metal'] !== null): ?>
   <p><a class="btn" href="/economie/joueur/<?= e((string) $p['id']) ?>/ajustement">Demander un ajustement de métal</a></p>
+<?php endif; ?>
+<?php if ($p['status'] === 'active' && $p['metal'] !== null && Rbac::can('hq.station.fault.request')): ?>
+  <p><a class="btn" href="/pannes/joueur/<?= e((string) $p['id']) ?>">Déclencher une panne de réacteur</a></p>
 <?php endif; ?>
   <p class="small">Le joueur voit en plus l’extraction des dernières minutes, pas encore inscrite au registre (moins de 10 minutes de production). Elle est inscrite avant tout ajustement du personnel.</p>
   <p class="small">Les adresses e-mail et les mots de passe des joueurs ne sont pas accessibles depuis le HQ.</p>

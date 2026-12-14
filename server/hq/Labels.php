@@ -11,7 +11,7 @@ final class Labels
     private const STATUS = [
         'active' => 'Actif', 'pending_mfa' => 'En attente du second facteur', 'invited' => 'Invité', 'disabled' => 'Désactivé',
         'pending' => 'En attente', 'approved' => 'Approuvé', 'rejected' => 'Refusé', 'cancelled' => 'Retiré',
-        'expired' => 'Expiré', 'applied' => 'Appliqué', 'failed' => 'Échec', 'suspended' => 'Suspendu',
+        'expired' => 'Expiré', 'applied' => 'Appliqué', 'failed' => 'Échec', 'suspended' => 'Suspendu', 'done' => 'Terminée',
     ];
 
     private const EVENTS = [
@@ -32,6 +32,9 @@ final class Labels
         'hq.economy.view' => 'Consulter les joueurs, leur registre de métal et les ajustements',
         'hq.economy.adjust.request' => 'Demander un ajustement de métal (ressaisie, puis approbation par un autre compte)',
         'hq.economy.adjust.approve' => 'Approuver ou refuser un ajustement de métal demandé par un autre compte',
+        'hq.station.fault.view' => 'Consulter les pannes de réacteur',
+        'hq.station.fault.request' => 'Demander une panne de réacteur (ressaisie, puis approbation par un autre compte)',
+        'hq.station.fault.approve' => 'Approuver ou refuser une panne de réacteur demandée par un autre compte',
     ];
 
     private const PLAYER_STATUS = ['active' => 'actifs', 'pending' => 'en attente', 'suspended' => 'suspendus'];
@@ -44,12 +47,13 @@ final class Labels
     private const ACTOR = ['system' => 'Système', 'player' => 'Joueur', 'staff' => 'Personnel'];
     private const RECON = ['ok' => 'Conforme', 'anomalies' => 'Anomalies', 'error' => 'Erreur'];
 
-    /** Motifs d'un ajustement refusé par le jeu à l'application (il revérifie tout). */
+    /** Motifs d'un ajustement ou d'une panne refusé par le jeu à l'application (il revérifie tout). */
     private const APPLY_RESULT = [
         'insufficient_funds' => 'Solde insuffisant', 'over_capacity' => 'Dépasse la capacité de stockage',
         'no_wallet' => 'Joueur sans portefeuille', 'same_person' => 'Demandeur et approbateur identiques',
         'amount' => 'Montant hors limites', 'stale' => 'Approbation périmée', 'player_inactive' => 'Joueur inactif',
         'daily_cap' => 'Plafond quotidien atteint', 'idempotency_conflict' => 'Conflit d’idempotence',
+        'duration' => 'Durée hors limites', 'cap' => 'Trop de pannes simultanées',
     ];
 
     private const ERRORS = [
@@ -84,6 +88,8 @@ final class Labels
         'player_invalid' => 'Joueur introuvable ou inactif.',
         'adjust_open' => 'Un ajustement est déjà en cours pour ce joueur : attendez qu’il soit traité.',
         'busy' => 'Une autre opération est en cours pour ce joueur. Réessayez dans un instant.',
+        'duration_invalid' => 'Durée invalide : un multiple de 10 minutes, de 10 à 180.',
+        'fault_open' => 'Une panne est déjà en cours ou demandée pour ce joueur : attendez qu’elle soit terminée.',
     ];
 
     public static function status(string $status): string
