@@ -4,6 +4,7 @@ declare(strict_types=1);
 use App\Core\Router;
 use Hq\Controllers\AuthController;
 use Hq\Controllers\DashboardController;
+use Hq\Controllers\EconomyController;
 use Hq\Controllers\InvitationController;
 use Hq\Controllers\StaffController;
 
@@ -37,3 +38,12 @@ Router::post('/personnel/{id}/grade', [StaffController::class, 'roleRequest'], [
 Router::post('/personnel/demande/{id}/retirer', [StaffController::class, 'roleCancel'], ['staff', 'perm:hq.staff.role.request']);
 Router::get('/personnel/demande/{id}/decision', [StaffController::class, 'decisionForm'], ['staff', 'perm:hq.staff.role.approve']);
 Router::post('/personnel/demande/{id}/decision', [StaffController::class, 'decide'], ['staff', 'perm:hq.staff.role.approve']);
+
+// Économie (11A). Le HQ demande, un autre compte approuve, le JEU applique : le HQ ne touche jamais au registre.
+Router::get('/economie', [EconomyController::class, 'index'], ['staff', 'perm:hq.economy.view']);
+Router::get('/economie/joueur/{id}', [EconomyController::class, 'player'], ['staff', 'perm:hq.economy.view']);
+Router::get('/economie/joueur/{id}/ajustement', [EconomyController::class, 'adjustForm'], ['staff', 'perm:hq.economy.adjust.request']);
+Router::post('/economie/joueur/{id}/ajustement', [EconomyController::class, 'adjust'], ['staff', 'perm:hq.economy.adjust.request']);
+Router::post('/economie/ajustement/{id}/retirer', [EconomyController::class, 'cancel'], ['staff', 'perm:hq.economy.adjust.request']);
+Router::get('/economie/ajustement/{id}/decision', [EconomyController::class, 'decisionForm'], ['staff', 'perm:hq.economy.adjust.approve']);
+Router::post('/economie/ajustement/{id}/decision', [EconomyController::class, 'decide'], ['staff', 'perm:hq.economy.adjust.approve']);

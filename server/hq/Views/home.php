@@ -11,6 +11,7 @@ use Hq\Labels;
 /** @var array<string,int> $jobs */
 /** @var int $metal */
 /** @var int $auditSeq */
+/** @var array|null $economy */
 ?>
 <h1>Tableau de bord</h1>
 
@@ -56,6 +57,32 @@ use Hq\Labels;
 <?php endforeach; ?>
     </dl>
   </div>
+
+<?php if ($economy !== null): ?>
+  <div class="card" aria-labelledby="c5">
+    <h2 id="c5">Registre du métal</h2>
+<?php $r = $economy['recon']; ?>
+<?php if ($r === null): ?>
+    <p>Aucun rapprochement effectué pour l’instant (il tourne chaque jour après 03:00 UTC).</p>
+<?php else: ?>
+    <dl>
+      <dt>Dernier rapprochement</dt><dd><?= e(substr((string) $r['started_at'], 0, 16)) ?> UTC</dd>
+      <dt>Résultat</dt><dd><?= e(Labels::recon((string) $r['status'])) ?></dd>
+      <dt>Portefeuilles vérifiés</dt><dd><?= e((string) $r['wallets_checked']) ?></dd>
+      <dt>Anomalies</dt><dd><?= e((string) $r['anomalies']) ?></dd>
+    </dl>
+<?php if ($r['status'] !== 'ok'): ?>
+    <p class="alert" role="alert">Le dernier rapprochement n’est pas conforme. Détail dans la page Économie.</p>
+<?php endif; ?>
+<?php endif; ?>
+    <dl>
+      <dt>Ajustements en cours</dt><dd><?= e((string) $economy['open']) ?></dd>
+    </dl>
+<?php if ($economy['unbacked'] > 0): ?>
+    <p class="alert" role="alert">Ajustements appliqués sans approbation journalisée : <?= e((string) $economy['unbacked']) ?>.</p>
+<?php endif; ?>
+  </div>
+<?php endif; ?>
 </section>
 
 <section class="card" aria-labelledby="c4">

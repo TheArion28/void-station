@@ -4,7 +4,7 @@ declare(strict_types=1);
 /**
  * Tâches planifiées de VOID STATION. Lancé chaque minute par cron sur les DEUX VM, sous le compte vs-game.
  * Un verrou MariaDB partagé (GET_LOCK) garantit qu'une seule exécution travaille à la fois (G4).
- * Options : --force (purges immédiates et ligne de journal systématique).
+ * Options : --force (purges immédiates et ligne de journal systématique), --reconcile (rapprochement immédiat).
  */
 if (PHP_SAPI !== 'cli') {
     http_response_code(404);
@@ -19,11 +19,14 @@ require BASE_PATH . '/app/bootstrap.php';
 
 use App\Core\Db;
 use App\Core\Logger;
+use App\Game\AdjustmentApplier;
+use App\Game\Reconciliation;
 use App\Services\MailTemplates;
 use App\Services\Mailer;
 use App\Services\Queue;
 
 $force = in_array('--force', $argv ?? [], true);
+$forceReconcile = in_array('--reconcile', $argv ?? [], true);
 $started = time();
 $host = mb_substr((string) gethostname(), 0, 60);
 
@@ -35,6 +38,9 @@ if ((int) Db::val("SELECT GET_LOCK('voidstation_cron', 0)") !== 1) {
 $sent = 0;
 $failed = 0;
 $purged = 0;
+$adjApplied = 0;
+$adjFailed = 0;
+$recon = null;
 $status = 'ok';
 
 try {
@@ -67,14 +73,38 @@ try {
         Db::exec("UPDATE jobs SET payload = NULL WHERE status = 'failed' AND payload IS NOT NULL AND created_at < UTC_TIMESTAMP() - INTERVAL 1 DAY");
         $purged += Db::exec("DELETE FROM jobs WHERE (status = 'sent' AND sent_at < UTC_TIMESTAMP() - INTERVAL 7 DAY) OR (status = 'failed' AND created_at < UTC_TIMESTAMP() - INTERVAL 30 DAY)");
         $purged += Db::exec('DELETE FROM cron_runs WHERE started_at < UTC_TIMESTAMP() - INTERVAL 30 DAY');
+        $purged += Db::exec('DELETE FROM reconciliation_runs WHERE started_at < UTC_TIMESTAMP() - INTERVAL 90 DAY');
     }
 } catch (Throwable $ex) {
     $status = 'error';
     Logger::error('cron_failed', ['err' => $ex->getMessage()]);
 }
 
-$summary = "mails=$sent echecs=$failed purges=$purged";
-if ($force || $sent + $failed + $purged > 0 || $status === 'error') {
+// Ajustements approuvés par le HQ : étape indépendante, un incident ici ne bloque ni les e-mails ni le rapprochement
+try {
+    $adj = AdjustmentApplier::applyApproved();
+    $adjApplied = $adj['applied'];
+    $adjFailed = $adj['failed'];
+} catch (Throwable $ex) {
+    $status = 'error';
+    Logger::error('adjustments_failed', ['err' => $ex->getMessage()]);
+}
+
+// Rapprochement quotidien du registre
+try {
+    if ($forceReconcile || Reconciliation::dueNow()) {
+        $recon = Reconciliation::run();
+    }
+} catch (Throwable $ex) {
+    $status = 'error';
+    Logger::error('reconciliation_cron_failed', ['err' => $ex->getMessage()]);
+}
+
+$summary = "mails=$sent echecs=$failed purges=$purged ajust=$adjApplied/$adjFailed";
+if ($recon !== null) {
+    $summary .= ' rapprochement=' . $recon['status'] . ':' . $recon['anomalies'];
+}
+if ($force || $sent + $failed + $purged + $adjApplied + $adjFailed > 0 || $recon !== null || $status === 'error') {
     try {
         Db::insert('cron_runs', [
             'task' => 'cron', 'host' => $host, 'started_at' => gmdate('Y-m-d H:i:s', $started),

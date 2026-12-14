@@ -3,12 +3,15 @@ declare(strict_types=1);
 
 namespace Hq;
 
+use App\Game\AdjustmentRules;
+
 /** Libellés français affichés dans le HQ. Aucun code technique n'est montré tel quel à l'écran. */
 final class Labels
 {
     private const STATUS = [
         'active' => 'Actif', 'pending_mfa' => 'En attente du second facteur', 'invited' => 'Invité', 'disabled' => 'Désactivé',
-        'pending' => 'En attente', 'approved' => 'Approuvée', 'rejected' => 'Refusée', 'cancelled' => 'Annulée',
+        'pending' => 'En attente', 'approved' => 'Approuvé', 'rejected' => 'Refusé', 'cancelled' => 'Retiré',
+        'expired' => 'Expiré', 'applied' => 'Appliqué', 'failed' => 'Échec', 'suspended' => 'Suspendu',
     ];
 
     private const EVENTS = [
@@ -26,10 +29,28 @@ final class Labels
         'hq.staff.disable' => 'Désactiver un compte du personnel (ressaisie du mot de passe et du code)',
         'hq.staff.role.request' => 'Demander un changement de grade (ressaisie, puis approbation par un autre compte)',
         'hq.staff.role.approve' => 'Approuver ou refuser un changement de grade demandé par un autre compte',
+        'hq.economy.view' => 'Consulter les joueurs, leur registre de métal et les ajustements',
+        'hq.economy.adjust.request' => 'Demander un ajustement de métal (ressaisie, puis approbation par un autre compte)',
+        'hq.economy.adjust.approve' => 'Approuver ou refuser un ajustement de métal demandé par un autre compte',
     ];
 
     private const PLAYER_STATUS = ['active' => 'actifs', 'pending' => 'en attente', 'suspended' => 'suspendus'];
     private const MAIL_STATUS = ['pending' => 'en attente', 'sending' => 'en cours', 'sent' => 'envoyés', 'failed' => 'en échec'];
+
+    private const LEDGER_REASON = [
+        'initial_grant' => 'Métal initial', 'repair_relay' => 'Réparation du relais', 'extraction' => 'Extraction',
+        'adjustment' => 'Ajustement du personnel',
+    ];
+    private const ACTOR = ['system' => 'Système', 'player' => 'Joueur', 'staff' => 'Personnel'];
+    private const RECON = ['ok' => 'Conforme', 'anomalies' => 'Anomalies', 'error' => 'Erreur'];
+
+    /** Motifs d'un ajustement refusé par le jeu à l'application (il revérifie tout). */
+    private const APPLY_RESULT = [
+        'insufficient_funds' => 'Solde insuffisant', 'over_capacity' => 'Dépasse la capacité de stockage',
+        'no_wallet' => 'Joueur sans portefeuille', 'same_person' => 'Demandeur et approbateur identiques',
+        'amount' => 'Montant hors limites', 'stale' => 'Approbation périmée', 'player_inactive' => 'Joueur inactif',
+        'daily_cap' => 'Plafond quotidien atteint', 'idempotency_conflict' => 'Conflit d’idempotence',
+    ];
 
     private const ERRORS = [
         'username_invalid' => 'Identifiant invalide (3 à 40 caractères : lettres, chiffres, _ et -).',
@@ -60,6 +81,9 @@ final class Labels
         'password_weak' => 'Mot de passe trop peu varié.',
         'password_mismatch' => 'Les deux mots de passe ne correspondent pas.',
         'invalid_code' => 'Code invalide ou expiré.',
+        'player_invalid' => 'Joueur introuvable ou inactif.',
+        'adjust_open' => 'Un ajustement est déjà en cours pour ce joueur : attendez qu’il soit traité.',
+        'busy' => 'Une autre opération est en cours pour ce joueur. Réessayez dans un instant.',
     ];
 
     public static function status(string $status): string
@@ -87,8 +111,31 @@ final class Labels
         return self::MAIL_STATUS[$status] ?? $status;
     }
 
+    public static function ledgerReason(string $reason): string
+    {
+        return self::LEDGER_REASON[$reason] ?? $reason;
+    }
+
+    public static function actor(string $actor): string
+    {
+        return self::ACTOR[$actor] ?? $actor;
+    }
+
+    public static function recon(string $status): string
+    {
+        return self::RECON[$status] ?? $status;
+    }
+
+    public static function applyResult(?string $code): string
+    {
+        return $code === null || $code === '' ? '' : (self::APPLY_RESULT[$code] ?? 'Refusé par le jeu');
+    }
+
     public static function error(string $code): string
     {
+        if ($code === 'delta_invalid') {
+            return 'Montant invalide : un entier non nul, ' . AdjustmentRules::MAX . ' au maximum en valeur absolue.';
+        }
         return self::ERRORS[$code] ?? 'Action refusée.';
     }
 }

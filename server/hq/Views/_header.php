@@ -28,6 +28,9 @@ $staff = $staff ?? null;
 <?php if (Rbac::can('hq.staff.view')): ?>
     <a href="/personnel">Personnel</a>
 <?php endif; ?>
+<?php if (Rbac::can('hq.economy.view')): ?>
+    <a href="/economie">Économie</a>
+<?php endif; ?>
 <?php if (Rbac::can('hq.audit.view')): ?>
     <a href="/journal">Journal</a>
 <?php endif; ?>

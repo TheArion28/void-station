@@ -6,6 +6,7 @@ namespace Hq\Controllers;
 use App\Core\Db;
 use App\Core\Req;
 use Hq\Security\Audit;
+use Hq\Security\EconomyStats;
 use Hq\Security\Rbac;
 use Hq\Security\StaffAuth;
 use Hq\View;
@@ -19,6 +20,15 @@ final class DashboardController
         $staff = (array) StaffAuth::current();
         $authAt = isset($_SESSION['auth_at']) && is_int($_SESSION['auth_at']) ? $_SESSION['auth_at'] : time();
 
+        $economy = null;
+        if (Rbac::can('hq.economy.view')) {
+            $economy = [
+                'recon' => EconomyStats::lastReconciliation(),
+                'open' => EconomyStats::openCount(),
+                'unbacked' => EconomyStats::unbacked(),
+            ];
+        }
+
         return View::render('home', [
             'staff' => $staff,
             'permissions' => Rbac::listForCurrent(),
@@ -28,6 +38,7 @@ final class DashboardController
             'jobs' => self::pairs('SELECT status AS k, COUNT(*) AS n FROM jobs GROUP BY status ORDER BY status'),
             'metal' => (int) Db::val('SELECT COALESCE(SUM(metal), 0) FROM wallets'),
             'auditSeq' => (int) Db::val('SELECT seq FROM hq_audit_head WHERE id = 1'),
+            'economy' => $economy,
         ]);
     }
 

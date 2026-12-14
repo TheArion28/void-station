@@ -24,6 +24,10 @@ final class View
         'decision_form' => 'Décision sur un changement de grade',
         'invitation_code' => 'Invitation',
         'invitation_password' => 'Choisir votre mot de passe',
+        'economy' => 'Économie',
+        'player' => 'Joueur',
+        'adjust_form' => 'Ajustement de métal',
+        'adjust_decision' => 'Décision sur un ajustement',
     ];
 
     public static function render(string $template, array $vars = [], int $status = 200): string
