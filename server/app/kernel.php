@@ -30,6 +30,7 @@ if (Req::path() === '/health') {
     json_out(['status' => 'ok', 'profile' => APP_PROFILE]);
 }
 
-Session::start(APP_PROFILE);
+// Session « lazy » : on reprend une session valide, on n'en crée jamais ici
+Session::resume(APP_PROFILE);
 require BASE_PATH . (APP_PROFILE === 'hq' ? '/hq/routes.php' : '/app/routes.php');
 Router::dispatch();

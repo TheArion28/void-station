@@ -6,6 +6,9 @@ namespace App\Core;
 /**
  * Session sécurisée en base. Cookie __Host- (Secure, Path=/, sans Domain), HttpOnly, SameSite=Strict.
  * Profils : 'game' (jeu) et 'hq' (15 min d'inactivité, 8 h maximum, sans remember).
+ *
+ * Session « lazy » : resume() ne crée jamais de session. Seules les routes marquées 'session'
+ * (après limitation de débit) appellent start() pour en créer une (G6 : pas de session anonyme gratuite).
  */
 final class Session
 {
@@ -14,9 +17,28 @@ final class Session
         'hq'   => ['name' => 'vshq_sess', 'idle' => 900,  'max' => 28800],
     ];
 
+    /** Reprend une session existante ET valide en base. Aucune écriture pour une requête anonyme. */
+    public static function resume(string $profile): void
+    {
+        $p = self::profile($profile);
+        $name = (Req::isHttps() ? '__Host-' : '') . $p['name'];
+        $id = $_COOKIE[$name] ?? '';
+        if (!is_string($id) || preg_match('/^[A-Za-z0-9,-]{16,128}$/', $id) !== 1) {
+            return;
+        }
+        if (!(new DbSessionHandler($profile, $p['idle']))->validateId($id)) {
+            return;
+        }
+        self::start($profile);
+    }
+
+    /** Démarre (ou reprend) la session. Sans effet si elle est déjà active. */
     public static function start(string $profile): void
     {
-        $p = self::PROFILES[$profile] ?? throw new \InvalidArgumentException('Profil de session inconnu');
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            return;
+        }
+        $p = self::profile($profile);
         $secure = Req::isHttps();
 
         ini_set('session.use_strict_mode', '1');
@@ -66,5 +88,10 @@ final class Session
             'expires' => time() - 3600, 'path' => '/', 'secure' => $p['secure'],
             'httponly' => true, 'samesite' => 'Strict',
         ]);
+    }
+
+    private static function profile(string $profile): array
+    {
+        return self::PROFILES[$profile] ?? throw new \InvalidArgumentException('Profil de session inconnu');
     }
 }

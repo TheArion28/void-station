@@ -3,13 +3,15 @@ declare(strict_types=1);
 
 namespace App\Core;
 
+use App\Security\Auth;
 use App\Security\RateLimiter;
 use App\Security\SecurityLog;
 
 /**
  * Middlewares VOID. Tout middleware inconnu bloque la requête (fail-closed).
- * auth, guest (jeu) ; staff (HQ : connecté ET TOTP validé) ; json ; throttle:nom,max,fenetre ;
- * nocsrf (traité par le Router). perm:x arrive à l'étape 10 : d'ici là, il est refusé comme inconnu.
+ * session (démarre une session), auth, guest (jeu) ; staff (HQ : connecté ET TOTP validé) ;
+ * json ; throttle:nom,max,fenetre ; nocsrf (traité par le Router).
+ * perm:x arrive à l'étape 10 : d'ici là, il est refusé comme inconnu.
  */
 final class Middleware
 {
@@ -19,8 +21,9 @@ final class Middleware
             [$name, $arg] = array_pad(explode(':', (string) $item, 2), 2, '');
             match ($name) {
                 'nocsrf' => null,
+                'session' => Session::start(APP_PROFILE),
                 'auth' => self::auth(),
-                'guest' => empty($_SESSION['uid']) ? null : redirect('/'),
+                'guest' => (APP_PROFILE === 'game' && Auth::check()) ? redirect('/') : null,
                 'staff' => self::staff(),
                 'json' => Req::wantsJson() ? null : abort(400),
                 'throttle' => self::throttle($arg),
@@ -31,7 +34,7 @@ final class Middleware
 
     private static function auth(): void
     {
-        if (APP_PROFILE !== 'game' || empty($_SESSION['uid'])) {
+        if (APP_PROFILE !== 'game' || !Auth::check()) {
             Req::wantsJson() ? json_out(['error' => 'auth'], 401) : redirect('/connexion');
         }
     }
