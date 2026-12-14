@@ -43,4 +43,6 @@ export const fr = {
   'modules.label': 'Modules de la station',
   'fallback.notice': 'Mode 2D : la 3D (WebGL) n’est pas disponible sur cet appareil.',
   'fallback.hint': 'Sélectionnez un module dans la liste pour afficher ses informations.',
+  'audio.on': 'Son : activé',
+  'audio.off': 'Son : coupé',
 } as const

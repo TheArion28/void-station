@@ -10,6 +10,8 @@ import StationSwitcher from './ui/StationSwitcher'
 import ModuleList from './ui/ModuleList'
 import Fallback2D from './ui/Fallback2D'
 import { canUseWebGL } from './utils/webgl'
+import AudioToggle from './ui/AudioToggle'
+import { blip, setAmbienceStation } from './audio/ambience'
 
 const VIEWS: Record<StationId, { position: [number, number, number]; maxDistance: number }> = {
   outpost: { position: [0, 2, 13], maxDistance: 40 },
@@ -31,6 +33,15 @@ export default function App() {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [])
+
+  useEffect(() => {
+    setAmbienceStation(station)
+  }, [station])
+
+  const select = (id: string | null) => {
+    if (id) blip()
+    setSelected(id)
+  }
 
   const switchTo = (next: StationId) => {
     if (next === station || fading) return
@@ -62,9 +73,9 @@ export default function App() {
           <directionalLight position={[-8, -4, -6]} intensity={0.6} color="#4fd1c5" />
           <Stars radius={150} depth={60} count={4000} factor={4} fade speed={0.5} />
           {station === 'outpost' ? (
-            <Outpost selected={current} onSelect={setSelected} />
+            <Outpost selected={current} onSelect={select} />
           ) : (
-            <Citadel selected={current} onSelect={setSelected} />
+            <Citadel selected={current} onSelect={select} />
           )}
           <OrbitControls key={`ctl-${station}`} makeDefault enableDamping minDistance={5} maxDistance={view.maxDistance} />
           <Stats />
@@ -74,7 +85,8 @@ export default function App() {
       )}
       <div className={fading ? 'fade on' : 'fade'} aria-hidden="true" />
       <StationSwitcher station={station} disabled={fading} onChange={switchTo} />
-      <ModuleList station={station} selected={current} onSelect={setSelected} />
+      <ModuleList station={station} selected={current} onSelect={select} />
+      <AudioToggle />
       <Hud station={station} />
       <Nova station={station} selected={current} />
     </div>
