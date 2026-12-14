@@ -27,7 +27,10 @@ final class Auth
         return self::user() !== null;
     }
 
-    /** Utilisateur rechargé depuis la base : un compte suspendu ou supprimé perd son accès immédiatement. */
+    /**
+     * Utilisateur rechargé depuis la base : un compte suspendu ou supprimé perd son accès immédiatement.
+     * pw_version : un changement de mot de passe ferme toutes les sessions ouvertes du compte.
+     */
     public static function user(): ?array
     {
         $id = self::id();
@@ -35,10 +38,14 @@ final class Auth
             return null;
         }
         if (!self::$loaded) {
-            self::$user = Db::one("SELECT id, username FROM users WHERE id = ? AND status = 'active'", [$id]);
+            $row = Db::one("SELECT id, username, pw_version FROM users WHERE id = ? AND status = 'active'", [$id]);
+            if ($row !== null && (!isset($_SESSION['pwv']) || (int) $_SESSION['pwv'] !== (int) $row['pw_version'])) {
+                $row = null;
+            }
+            self::$user = $row;
             self::$loaded = true;
-            if (self::$user === null) {
-                unset($_SESSION['uid']);
+            if ($row === null) {
+                unset($_SESSION['uid'], $_SESSION['pwv']);
             }
         }
         return self::$user;
@@ -81,8 +88,10 @@ final class Auth
     /** Ouvre la session du joueur : nouvel identifiant de session et nouveau jeton CSRF. */
     public static function login(int $userId): void
     {
+        $pwv = (int) Db::val('SELECT pw_version FROM users WHERE id = ?', [$userId]);
         Session::regenerate();
         $_SESSION['uid'] = $userId;
+        $_SESSION['pwv'] = $pwv;
         Csrf::rotate();
         Db::exec('UPDATE users SET last_login_at = UTC_TIMESTAMP() WHERE id = ?', [$userId]);
         self::$user = null;
