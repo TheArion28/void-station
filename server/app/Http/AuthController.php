@@ -4,7 +4,9 @@ declare(strict_types=1);
 namespace App\Http;
 
 use App\Core\Db;
+use App\Core\Logger;
 use App\Core\Req;
+use App\Game\Ledger;
 use App\Security\Auth;
 use App\Security\Csrf;
 use App\Security\RateLimiter;
@@ -91,6 +93,12 @@ final class AuthController
             json_out(['ok' => false, 'error' => 'token_invalid'], 400);
         }
         Db::exec("UPDATE users SET status = 'active', email_verified_at = UTC_TIMESTAMP() WHERE id = ? AND status = 'pending'", [$uid]);
+        // Portefeuille et métal initial. Un échec ne bloque pas l'activation : /api/wallet réessaie à la première lecture.
+        try {
+            Ledger::openAccount($uid);
+        } catch (\Throwable $ex) {
+            Logger::error('wallet_open_failed', ['user' => $uid, 'err' => $ex->getMessage()]);
+        }
         json_out(['ok' => true]);
     }
 

@@ -10,3 +10,6 @@
 - DEC-025 [P] Courriels : file `jobs` en base, envoyés par le cron (SMTP 465, certificat vérifié). Aucun envoi dans la requête web.
 - DEC-026 [P] Cron : lancé chaque minute sur les DEUX VM sous `vs-game`, verrou MariaDB GET_LOCK('voidstation_cron') partagé (G4).
 - DEC-027 [P] Un changement de mot de passe ferme toutes les sessions du compte (colonne pw_version).
+- DEC-028 [P] Registre du métal : écritures en ajout seul, solde verrouillé (FOR UPDATE), clé d'idempotence par joueur, chaîne HMAC (clé LEDGER_KEY réservée au pool du jeu). Montants décidés par le serveur uniquement.
+- DEC-029 [O] Ajustements du HQ (H5) : le HQ n'a pas LEDGER_KEY. À trancher à l'étape 11 : demandes d'ajustement validées puis appliquées par le côté jeu, ou clé HQ distincte.
+- DEC-030 [P] Métal initial (40) crédité à la vérification de l'e-mail ; capacité 200 (valeurs de test de la feuille d'économie, modifiables par METAL_INITIAL et METAL_CAP).

@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 use App\Core\Router;
 use App\Http\AuthController;
+use App\Http\WalletController;
 
 // Comptes joueurs. Les POST exigent un jeton CSRF (vérifié par le Router avant les middlewares).
 Router::get('/api/session', [AuthController::class, 'session'], ['throttle:session,60,60', 'session']);
@@ -12,3 +13,6 @@ Router::post('/api/forgot', [AuthController::class, 'forgot'], ['throttle:forgot
 Router::post('/api/reset', [AuthController::class, 'reset'], ['throttle:reset,10,900']);
 Router::post('/api/login', [AuthController::class, 'login'], ['throttle:login,10,300']);
 Router::post('/api/logout', [AuthController::class, 'logout'], ['auth']);
+
+// Registre du métal (étape 7). Le débit par IP passe avant la vérification de session.
+Router::get('/api/wallet', [WalletController::class, 'show'], ['throttle:wallet,60,60', 'auth']);
