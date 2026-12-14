@@ -3,6 +3,8 @@ import { Canvas } from '@react-three/fiber'
 import { OrbitControls, Stars, Stats } from '@react-three/drei'
 import { useControls } from 'leva'
 import Outpost from './stations/Outpost'
+import Hud from './ui/Hud'
+import Nova from './ui/Nova'
 
 export default function App() {
   const [selected, setSelected] = useState<string | null>(null)
@@ -28,6 +30,8 @@ export default function App() {
         <OrbitControls enableDamping minDistance={5} maxDistance={40} />
         <Stats />
       </Canvas>
+      <Hud />
+      <Nova selected={selected} />
     </div>
   )
 }

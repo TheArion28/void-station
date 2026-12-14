@@ -1,0 +1,15 @@
+export const fr = {
+  'hud.station': 'VOID OUTPOST',
+  'hud.energy': 'Énergie',
+  'hud.battery': 'Batterie',
+  'hud.extractor': 'Extracteur',
+  'hud.lighting': 'Éclairage',
+  'state.nominal': 'Nominal',
+  'state.active': 'Actif',
+  'nova.name': 'N.O.V.A.',
+  'nova.stage': 'Stade 1',
+  'nova.idle': 'Bonjour, Commandant. Tous les systèmes sont nominaux. Sélectionnez un module pour l’inspecter.',
+  'nova.focus.reactor': 'Réacteur stable. Production à 100 %. La batterie est pleine.',
+  'nova.focus.extractor': 'Extracteur actif. En cas de panne, la batterie le maintient pendant une heure.',
+  'nova.focus.command': 'Module de commandement en ligne. Je reste à votre écoute.',
+} as const

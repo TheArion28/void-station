@@ -24,3 +24,39 @@ html, body, #root {
 .holo-title { font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #4fd1c5; }
 .holo-status { font-size: 12px; opacity: 0.8; margin-bottom: 6px; }
 .holo-panel ul { margin: 0; padding-left: 16px; }
+.viewport { position: relative; }
+
+.hud, .nova {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+  color: #d8fbf7;
+  font: 13px/1.4 system-ui, sans-serif;
+  background: rgba(8, 24, 32, 0.75);
+  border: 1px solid rgba(79, 209, 197, 0.6);
+  border-radius: 6px;
+  box-shadow: 0 0 12px rgba(79, 209, 197, 0.25);
+}
+
+.hud { top: 12px; padding: 8px 16px; }
+.hud-title { text-align: center; font-weight: 700; letter-spacing: 0.2em; color: #4fd1c5; margin-bottom: 6px; }
+.hud-row { display: flex; gap: 20px; flex-wrap: wrap; justify-content: center; }
+.hud-item { display: flex; align-items: center; gap: 6px; }
+.hud-label { opacity: 0.75; }
+.hud-bar { width: 70px; height: 6px; background: rgba(255, 255, 255, 0.1); border-radius: 3px; overflow: hidden; }
+.hud-fill { height: 100%; background: #4fd1c5; }
+.hud-value { font-variant-numeric: tabular-nums; }
+.hud-value.ok { color: #7ee8a0; }
+
+.nova { bottom: 16px; width: min(560px, calc(100% - 32px)); padding: 10px 14px; }
+.nova-head { display: flex; align-items: center; gap: 8px; color: #4fd1c5; }
+.nova-dot { width: 8px; height: 8px; border-radius: 50%; background: #4fd1c5; box-shadow: 0 0 8px #4fd1c5; }
+.nova-stage { font-size: 11px; opacity: 0.7; }
+.nova-text { margin: 6px 0 0; animation: nova-in 0.4s ease-out; }
+
+@keyframes nova-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .nova-text { animation: none; }
+}
