@@ -1,0 +1,35 @@
+<?php
+declare(strict_types=1);
+
+use App\Core\Config;
+use App\Core\Logger;
+use App\Core\Req;
+use App\Core\Router;
+use App\Core\Session;
+use App\Security\Headers;
+
+// Secrets hors webroot, un fichier par profil (le pool du jeu ne lira pas celui du HQ)
+Config::load(BASE_PATH . '/config/' . APP_PROFILE . '/.env');
+
+set_exception_handler(static function (Throwable $ex): void {
+    Logger::error('exception', [
+        'profile' => APP_PROFILE, 'type' => $ex::class, 'msg' => $ex->getMessage(),
+        'at' => basename($ex->getFile()) . ':' . $ex->getLine(),
+    ]);
+    if (!headers_sent()) {
+        http_response_code(500);
+        header('Content-Type: text/plain; charset=utf-8');
+    }
+    echo 'Erreur serveur';
+});
+
+Headers::send(APP_PROFILE);
+
+// Sonde technique : sans session ni base
+if (Req::path() === '/health') {
+    json_out(['status' => 'ok', 'profile' => APP_PROFILE]);
+}
+
+Session::start(APP_PROFILE);
+require BASE_PATH . (APP_PROFILE === 'hq' ? '/hq/routes.php' : '/app/routes.php');
+Router::dispatch();

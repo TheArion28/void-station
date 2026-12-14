@@ -22,3 +22,14 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Serveur VOID : secrets et données d'exécution jamais versionnés
+server/config/
+server/storage/
+**/.env
+**/.env.*
+# Serveur VOID : secrets et données d'exécution jamais versionnés
+server/config/
+server/storage/
+**/.env
+**/.env.*

@@ -1,0 +1,70 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Core;
+
+/**
+ * Session sécurisée en base. Cookie __Host- (Secure, Path=/, sans Domain), HttpOnly, SameSite=Strict.
+ * Profils : 'game' (jeu) et 'hq' (15 min d'inactivité, 8 h maximum, sans remember).
+ */
+final class Session
+{
+    private const PROFILES = [
+        'game' => ['name' => 'vs_sess',   'idle' => 7200, 'max' => 0],
+        'hq'   => ['name' => 'vshq_sess', 'idle' => 900,  'max' => 28800],
+    ];
+
+    public static function start(string $profile): void
+    {
+        $p = self::PROFILES[$profile] ?? throw new \InvalidArgumentException('Profil de session inconnu');
+        $secure = Req::isHttps();
+
+        ini_set('session.use_strict_mode', '1');
+        ini_set('session.use_only_cookies', '1');
+        ini_set('session.use_trans_sid', '0');
+        ini_set('session.cookie_httponly', '1');
+        ini_set('session.gc_probability', '0');
+        ini_set('session.gc_maxlifetime', (string) $p['idle']);
+
+        session_set_save_handler(new DbSessionHandler($profile, $p['idle']), true);
+        session_name($secure ? '__Host-' . $p['name'] : $p['name']);
+        session_set_cookie_params([
+            'lifetime' => 0, 'path' => '/', 'domain' => '', 'secure' => $secure,
+            'httponly' => true, 'samesite' => 'Strict',
+        ]);
+        session_start();
+
+        $now = time();
+        $created = (int) ($_SESSION['_created'] ?? $now);
+        $last = (int) ($_SESSION['_last'] ?? $now);
+        $expired = ($now - $last > $p['idle']) || ($p['max'] > 0 && $now - $created > $p['max']);
+
+        if ($expired) {
+            session_unset();
+            session_regenerate_id(true);
+            $created = $now;
+            $_SESSION['_expired'] = true;
+        }
+        $_SESSION['_created'] = $created;
+        $_SESSION['_last'] = $now;
+    }
+
+    /** À appeler à chaque changement de privilège (connexion, validation TOTP). */
+    public static function regenerate(): void
+    {
+        session_regenerate_id(true);
+    }
+
+    public static function destroy(): void
+    {
+        $_SESSION = [];
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_destroy();
+        }
+        $p = session_get_cookie_params();
+        setcookie(session_name(), '', [
+            'expires' => time() - 3600, 'path' => '/', 'secure' => $p['secure'],
+            'httponly' => true, 'samesite' => 'Strict',
+        ]);
+    }
+}
