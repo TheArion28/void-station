@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+use Hq\Labels;
+
 /** @var array $staff */
 /** @var list<array> $permissions */
 /** @var string $sessionStart */
@@ -9,9 +11,12 @@ declare(strict_types=1);
 /** @var array<string,int> $jobs */
 /** @var int $metal */
 /** @var int $auditSeq */
-/** @var int $staffActive */
 ?>
 <h1>Tableau de bord</h1>
+
+<?php if ($flash !== null): ?>
+<p class="alert warn" role="status"><?= e($flash) ?></p>
+<?php endif; ?>
 
 <section class="grid">
   <div class="card" aria-labelledby="c1">
@@ -32,7 +37,7 @@ declare(strict_types=1);
 <?php else: ?>
     <dl>
 <?php foreach ($events as $type => $n): ?>
-      <dt><?= e($type) ?></dt><dd><?= e((string) $n) ?></dd>
+      <dt><?= e(Labels::event((string) $type)) ?></dt><dd><?= e((string) $n) ?></dd>
 <?php endforeach; ?>
     </dl>
 <?php endif; ?>
@@ -43,11 +48,11 @@ declare(strict_types=1);
     <h2 id="c3">Jeu</h2>
     <dl>
 <?php foreach ($players as $status => $n): ?>
-      <dt>Comptes <?= e($status) ?></dt><dd><?= e((string) $n) ?></dd>
+      <dt>Comptes <?= e(Labels::playerStatus((string) $status)) ?></dt><dd><?= e((string) $n) ?></dd>
 <?php endforeach; ?>
       <dt>Métal en circulation</dt><dd><?= e((string) $metal) ?></dd>
 <?php foreach ($jobs as $status => $n): ?>
-      <dt>E-mails <?= e($status) ?></dt><dd><?= e((string) $n) ?></dd>
+      <dt>E-mails <?= e(Labels::mailStatus((string) $status)) ?></dt><dd><?= e((string) $n) ?></dd>
 <?php endforeach; ?>
     </dl>
   </div>
@@ -59,9 +64,9 @@ declare(strict_types=1);
     <thead><tr><th scope="col">Permission</th><th scope="col">Classe</th><th scope="col">Description</th></tr></thead>
     <tbody>
 <?php foreach ($permissions as $p): ?>
-      <tr><td><code><?= e($p['slug']) ?></code></td><td><?= e($p['class']) ?></td><td><?= e($p['description']) ?></td></tr>
+      <tr><td><code><?= e($p['slug']) ?></code></td><td><?= e($p['class']) ?></td><td><?= e(Labels::permission((string) $p['slug'], (string) $p['description'])) ?></td></tr>
 <?php endforeach; ?>
     </tbody>
   </table>
-  <p class="small">Classes : A standard. B nécessitera une ressaisie du mot de passe et du code (à venir). C double validation (à venir).</p>
+  <p class="small">Classes : A standard. B ressaisie du mot de passe et du code. C ressaisie, puis approbation par un autre compte.</p>
 </section>

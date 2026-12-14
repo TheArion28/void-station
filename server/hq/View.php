@@ -16,12 +16,21 @@ final class View
         'home' => 'Tableau de bord',
         'journal' => 'Journal d’audit',
         'verification' => 'Vérification du journal',
+        'staff' => 'Personnel',
+        'invite_form' => 'Inviter un membre',
+        'invite_created' => 'Invitation créée',
+        'disable_form' => 'Désactiver un compte',
+        'role_form' => 'Changement de grade',
+        'decision_form' => 'Décision sur un changement de grade',
+        'invitation_code' => 'Invitation',
+        'invitation_password' => 'Choisir votre mot de passe',
     ];
 
     public static function render(string $template, array $vars = [], int $status = 200): string
     {
         http_response_code($status);
         $vars['title'] ??= (self::TITLES[$template] ?? 'Accueil') . ' · VOID STATION HQ';
+        $vars['flash'] = Flash::pull();
         header('Content-Type: text/html; charset=utf-8');
 
         $render = static function (string $__file, array $__vars): string {

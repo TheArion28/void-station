@@ -41,3 +41,13 @@ th { color: var(--muted); font-weight: 600; white-space: nowrap; }
 .secret code { display: block; padding: 10px; font-size: 17px; letter-spacing: .12em; text-align: center; }
 .codes { columns: 2; padding-left: 28px; } .codes li { margin-bottom: 6px; } .codes code { font-size: 15px; letter-spacing: .08em; }
 .foot { text-align: center; color: var(--muted); font-size: 12px; padding: 18px; }
+
+/* Etape 10B : formulaires de gestion du personnel */
+.field select { padding: 9px 10px; font: inherit; color: var(--fg); background: #0a1019; border: 1px solid var(--line); border-radius: 6px; }
+.field select:focus-visible { outline: 2px solid var(--warn); outline-offset: 2px; }
+.field label input[type="radio"] { margin-right: 8px; }
+fieldset.stepup { margin: 0 0 14px; padding: 12px 14px; border: 1px solid var(--warn); border-radius: 8px; }
+fieldset.stepup legend { padding: 0 8px; color: var(--warn); font-size: 13px; letter-spacing: .06em; text-transform: uppercase; }
+form.inline { display: inline; margin: 0; }
+td a { margin-right: 10px; }
+.card.narrow { max-width: 520px; }

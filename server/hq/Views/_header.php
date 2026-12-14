@@ -25,6 +25,9 @@ $staff = $staff ?? null;
 <?php if ($staff !== null): ?>
   <nav aria-label="Navigation du HQ">
     <a href="/">Accueil</a>
+<?php if (Rbac::can('hq.staff.view')): ?>
+    <a href="/personnel">Personnel</a>
+<?php endif; ?>
 <?php if (Rbac::can('hq.audit.view')): ?>
     <a href="/journal">Journal</a>
 <?php endif; ?>

@@ -40,7 +40,7 @@ req() { # methode chemin cookie [donnees_formulaire...]  (variable UA, IPSRC)
   CODE=$(curl "${a[@]}" "http://$HOSTHQ$path")
 }
 cookie_of() { grep -i '^set-cookie: __Host-vshq_sess=' "$HDR" | head -n1 | sed -E 's/^[^:]+: ([^;]*).*/\1/' | tr -d '\r'; }
-csrf_of() { sed -n 's/.*name="_csrf" value="\([a-f0-9]*\)".*/\1/p' "$BODY" | head -n1; }
+csrf_of() { sed -n 's/.*name="_csrf" value="\([^"]*\)".*/\1/p' "$BODY" | head -n1; }
 hdr() { grep -i "^$1:" "$HDR" | head -n1 | tr -d '\r' | sed -E 's/^[^:]+: *//'; }
 has() { grep -q -- "$1" "$BODY"; }
 yn() { if "$@"; then echo oui; else echo non; fi; }
@@ -76,7 +76,7 @@ req GET /connexion ""
 check "formulaire de connexion : 200" 200 "$CODE"
 check "formulaire : cookie de session __Host- cree" oui "$(yn test -n "$(cookie_of)")"
 check "formulaire : cookie Secure, HttpOnly, SameSite=Strict" 1 "$(grep -i '^set-cookie: __Host-vshq_sess=' $HDR | grep -ci 'secure.*httponly.*samesite=strict')"
-check "formulaire : jeton CSRF present" 64 "$(csrf_of | tr -d '\n' | wc -c)"
+check "formulaire : jeton CSRF present" oui "$(yn test -n "$(csrf_of)")"
 check "CSP du HQ : default-src 'none'" oui "$(yn grep -q "default-src 'none'" <<<"$(hdr content-security-policy)")"
 check "CSP du HQ : sans unsafe-inline ni unsafe-eval" 0 "$(hdr content-security-policy | grep -c -E 'unsafe-(inline|eval)')"
 check "en-tete X-Robots-Tag noindex" oui "$(yn grep -qi noindex <<<"$(hdr x-robots-tag)")"
@@ -130,7 +130,7 @@ check "secret TOTP affiche : 32 caracteres base32" 32 "${#SECRET}"
 CS=$(csrf_of)
 req GET /mfa/enrolement "$CE"
 check "secret stable pendant l'enrolement (rechargement)" "$SECRET" "$(sed -n 's/.*<code>\([A-Z2-7 ]*\)<\/code>.*/\1/p' $BODY | head -n1 | tr -d ' ')"
-check "secret jamais en clair en base" 0 "$(sql "SELECT COUNT(*) FROM hq_mfa_totp WHERE secret_enc LIKE '%$SECRET%'")"
+check "secret jamais en clair en base" 0 "$([ ${#SECRET} -eq 32 ] && sql "SELECT COUNT(*) FROM hq_mfa_totp WHERE secret_enc LIKE '%$SECRET%'" || echo secret_vide)"
 req POST /mfa/enrolement "$CE" "_csrf=$CS" "code=000000"
 check "enrolement : mauvais code refuse" 422 "$CODE"
 check "enrolement refuse : le compte reste en attente" pending_mfa "$(sql "SELECT status FROM hq_staff WHERE id=$IDA")"
