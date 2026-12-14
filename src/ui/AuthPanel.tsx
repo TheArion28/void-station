@@ -5,7 +5,7 @@ import { errorId } from '../i18n/errors'
 import { t, type StringId } from '../i18n/t'
 import Field from './Field'
 
-type Mode = 'login' | 'register' | 'forgot'
+type Mode = 'login' | 'register' | 'forgot' | 'resend'
 
 type Props = { onLoggedIn: () => void }
 
@@ -13,9 +13,17 @@ const TITLE: Record<Mode, StringId> = {
   login: 'auth.title.login',
   register: 'auth.title.register',
   forgot: 'auth.title.forgot',
+  resend: 'auth.title.resend',
 }
 
-/** Connexion, inscription et mot de passe oublié. Aucune règle de mot de passe n'est décidée ici : le serveur tranche. */
+const SUBMIT: Record<Mode, StringId> = {
+  login: 'auth.submit.login',
+  register: 'auth.submit.register',
+  forgot: 'auth.submit.forgot',
+  resend: 'auth.submit.resend',
+}
+
+/** Connexion, inscription, mot de passe oublié, renvoi du lien d'activation. Aucune règle de mot de passe n'est décidée ici : le serveur tranche. */
 export default function AuthPanel({ onLoggedIn }: Props) {
   const [mode, setMode] = useState<Mode>('login')
   const [registrationOpen, setRegistrationOpen] = useState<boolean | null>(null)
@@ -74,14 +82,15 @@ export default function AuthPanel({ onLoggedIn }: Props) {
         setError(errorId(r.error))
       }
     } else {
-      const r = await api.forgot(email.trim())
-      if (r.ok) setDone('auth.forgot.done')
+      const r = mode === 'forgot' ? await api.forgot(email.trim()) : await api.resendVerification(email.trim())
+      if (r.ok) setDone(mode === 'forgot' ? 'auth.forgot.done' : 'auth.resend.done')
       else setError(errorId(r.error))
     }
     setBusy(false)
   }
 
   const closed = registrationOpen === false
+  const withPassword = mode === 'login' || mode === 'register'
 
   return (
     <section className="side card" aria-labelledby="auth-title">
@@ -126,7 +135,7 @@ export default function AuthPanel({ onLoggedIn }: Props) {
               error={fieldErrors.email ? t(fieldErrors.email) : undefined}
             />
           )}
-          {mode !== 'forgot' && (
+          {withPassword && (
             <Field
               label={t('auth.password')}
               type="password"
@@ -143,7 +152,7 @@ export default function AuthPanel({ onLoggedIn }: Props) {
           {error && <p className="card-error" role="alert">{t(error)}</p>}
 
           <button type="submit" className="primary-btn" disabled={busy}>
-            {busy ? t('auth.busy') : t(mode === 'login' ? 'auth.submit.login' : mode === 'register' ? 'auth.submit.register' : 'auth.submit.forgot')}
+            {busy ? t('auth.busy') : t(SUBMIT[mode])}
           </button>
 
           <div className="links">
@@ -151,6 +160,7 @@ export default function AuthPanel({ onLoggedIn }: Props) {
               <>
                 {!closed && <button type="button" className="link-btn" onClick={() => go('register')}>{t('auth.link.register')}</button>}
                 <button type="button" className="link-btn" onClick={() => go('forgot')}>{t('auth.link.forgot')}</button>
+                <button type="button" className="link-btn" onClick={() => go('resend')}>{t('auth.link.resend')}</button>
               </>
             )}
             {mode !== 'login' && (

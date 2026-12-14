@@ -30,6 +30,11 @@ if (Req::path() === '/health') {
     json_out(['status' => 'ok', 'profile' => APP_PROFILE]);
 }
 
+// Identifiant de corrélation : répété dans la réponse et dans chaque entrée d'audit de la requête
+if (APP_PROFILE === 'hq') {
+    header('X-Request-Id: ' . \Hq\Security\Audit::requestId());
+}
+
 // Session « lazy » : on reprend une session valide, on n'en crée jamais ici
 Session::resume(APP_PROFILE);
 require BASE_PATH . (APP_PROFILE === 'hq' ? '/hq/routes.php' : '/app/routes.php');

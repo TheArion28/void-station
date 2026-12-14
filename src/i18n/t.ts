@@ -1,7 +1,8 @@
 import { fr } from './fr'
 import { frGame } from './fr.game'
+import { frAccount } from './fr.account'
 
-const all = { ...fr, ...frGame }
+const all = { ...fr, ...frGame, ...frAccount }
 
 export type StringId = keyof typeof all
 

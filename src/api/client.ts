@@ -107,6 +107,7 @@ export const api = {
     return r
   },
   verifyEmail: (token: string) => post<Record<string, unknown>>('/api/verify-email', { token }),
+  resendVerification: (email: string) => post<Record<string, unknown>>('/api/resend-verification', { email }),
   forgot: (email: string) => post<Record<string, unknown>>('/api/forgot', { email }),
   reset: (token: string, password: string) =>
     post<Record<string, unknown>>('/api/reset', { token, password }),

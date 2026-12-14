@@ -6,12 +6,13 @@ namespace App\Core;
 use App\Security\Auth;
 use App\Security\RateLimiter;
 use App\Security\SecurityLog;
+use Hq\Security\Rbac;
+use Hq\Security\StaffAuth;
 
 /**
  * Middlewares VOID. Tout middleware inconnu bloque la requête (fail-closed).
- * session (démarre une session), auth, guest (jeu) ; staff (HQ : connecté ET TOTP validé) ;
- * json ; throttle:nom,max,fenetre ; nocsrf (traité par le Router).
- * perm:x arrive à l'étape 10 : d'ici là, il est refusé comme inconnu.
+ * session (démarre une session), auth, guest (jeu) ; staff (HQ : connecté, TOTP validé, compte actif) ;
+ * perm:x (HQ : permission atomique, refus par défaut) ; json ; throttle:nom,max,fenetre ; nocsrf (traité par le Router).
  */
 final class Middleware
 {
@@ -25,6 +26,7 @@ final class Middleware
                 'auth' => self::auth(),
                 'guest' => (APP_PROFILE === 'game' && Auth::check()) ? redirect('/') : null,
                 'staff' => self::staff(),
+                'perm' => self::perm($arg),
                 'json' => Req::wantsJson() ? null : abort(400),
                 'throttle' => self::throttle($arg),
                 default => self::unknown($name),
@@ -39,11 +41,20 @@ final class Middleware
         }
     }
 
+    /** HQ : la session doit être valide, liée à l'appareil, et le compte toujours actif (rechargé en base à chaque requête). */
     private static function staff(): void
     {
-        if (APP_PROFILE !== 'hq' || empty($_SESSION['staff_id']) || empty($_SESSION['mfa_ok'])) {
+        if (APP_PROFILE !== 'hq' || !StaffAuth::check()) {
             redirect('/connexion');
         }
+    }
+
+    private static function perm(string $permission): void
+    {
+        if (APP_PROFILE !== 'hq' || $permission === '') {
+            self::unknown('perm:' . $permission);
+        }
+        Rbac::enforce($permission);
     }
 
     private static function throttle(string $arg): void

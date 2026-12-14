@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 use App\Core\Router;
+use App\Http\AccountController;
 use App\Http\AuthController;
 use App\Http\PageController;
 use App\Http\StationController;
@@ -17,6 +18,7 @@ Router::get('/reinitialiser', [PageController::class, 'index']);
 Router::get('/api/session', [AuthController::class, 'session'], ['throttle:session,60,60', 'session']);
 Router::post('/api/register', [AuthController::class, 'register'], ['throttle:register,5,3600']);
 Router::post('/api/verify-email', [AuthController::class, 'verifyEmail'], ['throttle:verify,10,900']);
+Router::post('/api/resend-verification', [AccountController::class, 'resendVerification'], ['throttle:resend,20,3600']);
 Router::post('/api/forgot', [AuthController::class, 'forgot'], ['throttle:forgot,5,3600']);
 Router::post('/api/reset', [AuthController::class, 'reset'], ['throttle:reset,10,900']);
 Router::post('/api/login', [AuthController::class, 'login'], ['throttle:login,10,300']);

@@ -84,6 +84,7 @@ export default function TokenPage({ kind }: { kind: Kind }) {
               </>
             )}
             {error && <p className="card-error" role="alert">{t(error)}</p>}
+            {error && kind === 'verify' && <p className="card-note">{t('token.verify.expired')}</p>}
             <button type="submit" className="primary-btn" disabled={busy}>
               {busy ? t('auth.busy') : t(kind === 'verify' ? 'token.verify.button' : 'token.reset.button')}
             </button>
