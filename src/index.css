@@ -149,3 +149,13 @@ html, body, #root {
 .audio-btn:hover { border-color: #4fd1c5; }
 .audio-btn.active { border-color: #4fd1c5; color: #4fd1c5; font-weight: 700; }
 .audio-btn:focus-visible { outline: 2px solid #ffb347; outline-offset: 2px; }
+.loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #4fd1c5;
+  font: 14px system-ui, sans-serif;
+  letter-spacing: 0.1em;
+}
