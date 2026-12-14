@@ -2,19 +2,16 @@ import { useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { useControls } from 'leva'
 import type { Group } from 'three'
-import Hotspot, { type HotspotInfo } from './Hotspot'
+import Hotspot from './Hotspot'
+import { HOTSPOT_INFOS } from './infos'
 import type { StationProps } from './types'
-import { t } from '../i18n/t'
+
 
 const HULL = '#a3adbf'
 const DARK = '#5a6275'
 const ACCENT = '#4fd1c5'
 
-const INFOS: Record<'reactor' | 'extractor' | 'command', HotspotInfo> = {
-  reactor: { id: 'reactor', title: t('panel.reactor.title'), status: t('state.nominal'), lines: [t('panel.reactor.l1'), t('panel.reactor.l2')] },
-  extractor: { id: 'extractor', title: t('panel.extractor.title'), status: t('state.active'), lines: [t('panel.extractor.l1'), t('panel.extractor.l2')] },
-  command: { id: 'command', title: t('panel.command.title'), status: t('state.online'), lines: [t('panel.command.l1'), t('panel.command.l2')] },
-}
+const INFOS = HOTSPOT_INFOS
 
 export default function Outpost({ selected, onSelect }: StationProps) {
   const { coreRadius, coreHeight, armCount, armLength, ringSpeed } = useControls('OUTPOST', {

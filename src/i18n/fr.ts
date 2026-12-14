@@ -40,4 +40,7 @@ export const fr = {
   'switch.label': 'Choix de la station',
   'switch.outpost': 'Ma station',
   'switch.citadel': 'Station de guilde',
+  'modules.label': 'Modules de la station',
+  'fallback.notice': 'Mode 2D : la 3D (WebGL) n’est pas disponible sur cet appareil.',
+  'fallback.hint': 'Sélectionnez un module dans la liste pour afficher ses informations.',
 } as const

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { OrbitControls, PerspectiveCamera, Stars, Stats } from '@react-three/drei'
 import Outpost from './stations/Outpost'
@@ -7,6 +7,9 @@ import { STATION_HOTSPOTS, type StationId } from './stations/types'
 import Hud from './ui/Hud'
 import Nova from './ui/Nova'
 import StationSwitcher from './ui/StationSwitcher'
+import ModuleList from './ui/ModuleList'
+import Fallback2D from './ui/Fallback2D'
+import { canUseWebGL } from './utils/webgl'
 
 const VIEWS: Record<StationId, { position: [number, number, number]; maxDistance: number }> = {
   outpost: { position: [0, 2, 13], maxDistance: 40 },
@@ -16,15 +19,24 @@ const VIEWS: Record<StationId, { position: [number, number, number]; maxDistance
 const FADE_MS = 350
 
 export default function App() {
+  const [webgl] = useState(canUseWebGL)
   const [station, setStation] = useState<StationId>('outpost')
   const [selected, setSelected] = useState<string | null>(null)
   const [fading, setFading] = useState(false)
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSelected(null)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
 
   const switchTo = (next: StationId) => {
     if (next === station || fading) return
     setSelected(null)
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    if (reduce) {
+    if (reduce || !webgl) {
       setStation(next)
       return
     }
@@ -40,24 +52,29 @@ export default function App() {
 
   return (
     <div className="viewport">
-      <Canvas dpr={[1, 1.5]} onPointerMissed={() => setSelected(null)}>
-        <PerspectiveCamera key={`cam-${station}`} makeDefault position={view.position} fov={50} />
-        <color attach="background" args={['#05060a']} />
-        <ambientLight intensity={0.6} />
-        <hemisphereLight args={['#9fb4ff', '#1a1d29', 0.8]} />
-        <directionalLight position={[10, 8, 5]} intensity={2} />
-        <directionalLight position={[-8, -4, -6]} intensity={0.6} color="#4fd1c5" />
-        <Stars radius={150} depth={60} count={4000} factor={4} fade speed={0.5} />
-        {station === 'outpost' ? (
-          <Outpost selected={current} onSelect={setSelected} />
-        ) : (
-          <Citadel selected={current} onSelect={setSelected} />
-        )}
-        <OrbitControls key={`ctl-${station}`} makeDefault enableDamping minDistance={5} maxDistance={view.maxDistance} />
-        <Stats />
-      </Canvas>
+      {webgl ? (
+        <Canvas dpr={[1, 1.5]} onPointerMissed={() => setSelected(null)}>
+          <PerspectiveCamera key={`cam-${station}`} makeDefault position={view.position} fov={50} />
+          <color attach="background" args={['#05060a']} />
+          <ambientLight intensity={0.6} />
+          <hemisphereLight args={['#9fb4ff', '#1a1d29', 0.8]} />
+          <directionalLight position={[10, 8, 5]} intensity={2} />
+          <directionalLight position={[-8, -4, -6]} intensity={0.6} color="#4fd1c5" />
+          <Stars radius={150} depth={60} count={4000} factor={4} fade speed={0.5} />
+          {station === 'outpost' ? (
+            <Outpost selected={current} onSelect={setSelected} />
+          ) : (
+            <Citadel selected={current} onSelect={setSelected} />
+          )}
+          <OrbitControls key={`ctl-${station}`} makeDefault enableDamping minDistance={5} maxDistance={view.maxDistance} />
+          <Stats />
+        </Canvas>
+      ) : (
+        <Fallback2D selected={current} />
+      )}
       <div className={fading ? 'fade on' : 'fade'} aria-hidden="true" />
       <StationSwitcher station={station} disabled={fading} onChange={switchTo} />
+      <ModuleList station={station} selected={current} onSelect={setSelected} />
       <Hud station={station} />
       <Nova station={station} selected={current} />
     </div>

@@ -2,20 +2,17 @@ import { useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { useControls } from 'leva'
 import type { Group } from 'three'
-import Hotspot, { type HotspotInfo } from './Hotspot'
+import Hotspot from './Hotspot'
+import { HOTSPOT_INFOS } from './infos'
 import type { StationProps } from './types'
-import { t } from '../i18n/t'
+
 
 const HULL = '#d9dde6'
 const TRIM = '#8f96a8'
 const GOLD = '#d4af37'
 const CORE = '#6b8cff'
 
-const INFOS: Record<'core' | 'dock' | 'council', HotspotInfo> = {
-  core: { id: 'core', title: t('panel.core.title'), status: t('state.nominal'), lines: [t('panel.core.l1'), t('panel.core.l2')] },
-  dock: { id: 'dock', title: t('panel.dock.title'), status: t('state.online'), lines: [t('panel.dock.l1'), t('panel.dock.l2')] },
-  council: { id: 'council', title: t('panel.council.title'), status: t('state.standby'), lines: [t('panel.council.l1'), t('panel.council.l2')] },
-}
+const INFOS = HOTSPOT_INFOS
 
 function Ring({ y, radius, spokes, speed }: { y: number; radius: number; spokes: number; speed: number }) {
   const ref = useRef<Group>(null)
@@ -113,9 +110,9 @@ export default function Citadel({ selected, onSelect }: StationProps) {
         <Ring key={i} y={r.y} radius={r.radius} spokes={6} speed={r.speed} />
       ))}
 
-      <Hotspot info={INFOS.core} position={[2.2, bottom - 2.2, 0]} active={selected === 'core'} onSelect={onSelect} />
-      <Hotspot info={INFOS.dock} position={[11.5, bottom + 0.2, 0]} active={selected === 'dock'} onSelect={onSelect} />
-      <Hotspot info={INFOS.council} position={[1.6, top + 2, 0]} active={selected === 'council'} onSelect={onSelect} />
+      <Hotspot info={INFOS.core} position={[2.2, bottom - 2.2, 0]} active={selected === 'core'} onSelect={onSelect} size={0.45} />
+      <Hotspot info={INFOS.dock} position={[11.5, bottom + 0.2, 0]} active={selected === 'dock'} onSelect={onSelect} size={0.45} />
+      <Hotspot info={INFOS.council} position={[1.6, top + 2, 0]} active={selected === 'council'} onSelect={onSelect} size={0.45} />
     </group>
   )
 }

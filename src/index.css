@@ -94,3 +94,43 @@ html, body, #root {
 @media (prefers-reduced-motion: reduce) {
   .fade { transition: none; }
 }
+.modules {
+  position: absolute;
+  top: 104px;
+  left: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.module-btn {
+  padding: 5px 10px;
+  text-align: left;
+  font: 12px system-ui, sans-serif;
+  color: #ffe2b8;
+  background: rgba(8, 24, 32, 0.75);
+  border: 1px solid rgba(255, 179, 71, 0.5);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.module-btn:hover { border-color: #ffb347; }
+.module-btn.active { background: #ffb347; color: #05060a; font-weight: 700; }
+.module-btn:focus-visible { outline: 2px solid #4fd1c5; outline-offset: 2px; }
+
+.fallback {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  color: #d8fbf7;
+  font: 14px system-ui, sans-serif;
+  background:
+    linear-gradient(rgba(79, 209, 197, 0.06) 1px, transparent 1px) 0 0 / 40px 40px,
+    linear-gradient(90deg, rgba(79, 209, 197, 0.06) 1px, transparent 1px) 0 0 / 40px 40px,
+    #05060a;
+}
+.fallback-note { color: #ffb347; margin: 0; }
+.fallback-hint { opacity: 0.8; margin: 0; }
+.fallback-panel { pointer-events: auto; min-width: 260px; }
