@@ -60,3 +60,37 @@ html, body, #root {
 @media (prefers-reduced-motion: reduce) {
   .nova-text { animation: none; }
 }
+.fade {
+  position: absolute;
+  inset: 0;
+  background: #05060a;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.35s ease;
+}
+.fade.on { opacity: 1; }
+
+.switcher {
+  position: absolute;
+  top: 64px;
+  left: 12px;
+  display: flex;
+  gap: 6px;
+}
+.switch-btn {
+  padding: 6px 12px;
+  font: 13px system-ui, sans-serif;
+  color: #d8fbf7;
+  background: rgba(8, 24, 32, 0.75);
+  border: 1px solid rgba(79, 209, 197, 0.5);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.switch-btn:hover:not(:disabled) { border-color: #4fd1c5; }
+.switch-btn.active { background: #4fd1c5; color: #05060a; font-weight: 700; }
+.switch-btn:disabled { cursor: wait; opacity: 0.7; }
+.switch-btn:focus-visible { outline: 2px solid #ffb347; outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .fade { transition: none; }
+}

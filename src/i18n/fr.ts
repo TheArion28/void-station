@@ -37,4 +37,7 @@ export const fr = {
   'panel.council.title': 'Salle du conseil',
   'panel.council.l1': 'Membres en ligne : 0',
   'panel.council.l2': 'Votes en cours : aucun',
+  'switch.label': 'Choix de la station',
+  'switch.outpost': 'Ma station',
+  'switch.citadel': 'Station de guilde',
 } as const

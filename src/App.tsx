@@ -1,26 +1,40 @@
 import { useState } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { OrbitControls, PerspectiveCamera, Stars, Stats } from '@react-three/drei'
-import { useControls } from 'leva'
 import Outpost from './stations/Outpost'
 import Citadel from './stations/Citadel'
 import { STATION_HOTSPOTS, type StationId } from './stations/types'
 import Hud from './ui/Hud'
 import Nova from './ui/Nova'
+import StationSwitcher from './ui/StationSwitcher'
 
 const VIEWS: Record<StationId, { position: [number, number, number]; maxDistance: number }> = {
   outpost: { position: [0, 2, 13], maxDistance: 40 },
   citadel: { position: [0, 6, 36], maxDistance: 90 },
 }
 
-export default function App() {
-  const [selected, setSelected] = useState<string | null>(null)
+const FADE_MS = 350
 
-  // Selecteur provisoire (remplace a l'etape 9)
-  const { station: raw } = useControls('Scène', {
-    station: { value: 'outpost', options: ['outpost', 'citadel'] },
-  })
-  const station: StationId = raw === 'citadel' ? 'citadel' : 'outpost'
+export default function App() {
+  const [station, setStation] = useState<StationId>('outpost')
+  const [selected, setSelected] = useState<string | null>(null)
+  const [fading, setFading] = useState(false)
+
+  const switchTo = (next: StationId) => {
+    if (next === station || fading) return
+    setSelected(null)
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (reduce) {
+      setStation(next)
+      return
+    }
+    setFading(true)
+    window.setTimeout(() => {
+      setStation(next)
+      window.setTimeout(() => setFading(false), 50)
+    }, FADE_MS)
+  }
+
   const current = selected && STATION_HOTSPOTS[station].includes(selected) ? selected : null
   const view = VIEWS[station]
 
@@ -42,6 +56,8 @@ export default function App() {
         <OrbitControls key={`ctl-${station}`} makeDefault enableDamping minDistance={5} maxDistance={view.maxDistance} />
         <Stats />
       </Canvas>
+      <div className={fading ? 'fade on' : 'fade'} aria-hidden="true" />
+      <StationSwitcher station={station} disabled={fading} onChange={switchTo} />
       <Hud station={station} />
       <Nova station={station} selected={current} />
     </div>
