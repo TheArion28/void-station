@@ -25,8 +25,8 @@ export default function Hud({ station }: { station: StationId }) {
         <Gauge label={t('hud.energy')} value={ENERGY} />
         <Gauge label={t('hud.battery')} value={BATTERY} />
         <div className="hud-item">
-          <span className="hud-label">{t('hud.extractor')}</span>
-          <span className="hud-value ok">{t('state.active')}</span>
+          <span className="hud-label">{t(station === 'citadel' ? 'hud.dock' : 'hud.extractor')}</span>
+          <span className="hud-value ok">{t(station === 'citadel' ? 'state.free' : 'state.active')}</span>
         </div>
         <div className="hud-item">
           <span className="hud-label">{t('hud.lighting')}</span>

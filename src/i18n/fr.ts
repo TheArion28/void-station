@@ -45,4 +45,7 @@ export const fr = {
   'fallback.hint': 'Sélectionnez un module dans la liste pour afficher ses informations.',
   'audio.on': 'Son : activé',
   'audio.off': 'Son : coupé',
+  'loading.station': 'Chargement de la station…',
+  'hud.dock': 'Quai',
+  'state.free': 'Libre',
 } as const

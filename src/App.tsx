@@ -7,6 +7,7 @@ import ModuleList from './ui/ModuleList'
 import Fallback2D from './ui/Fallback2D'
 import AudioToggle from './ui/AudioToggle'
 import { canUseWebGL } from './utils/webgl'
+import { t } from './i18n/t'
 import { blip, setAmbienceStation } from './audio/ambience'
 
 // Chargement differe : three.js n'est telecharge que si WebGL est disponible
@@ -57,7 +58,7 @@ export default function App() {
   return (
     <div className="viewport">
       {webgl ? (
-        <Suspense fallback={<div className="loading" role="status">Chargement de la station…</div>}>
+        <Suspense fallback={<div className="loading" role="status">{t('loading.station')}</div>}>
           <Scene3D station={station} selected={current} onSelect={select} />
         </Suspense>
       ) : (
