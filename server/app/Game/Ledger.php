@@ -92,6 +92,10 @@ final class Ledger
         self::key(); // échoue tout de suite si la clé est absente (fail-closed)
 
         $pdo = Db::pdo();
+        // Appelé depuis une transaction déjà ouverte (ex. Station) : on s'y insère, l'appelant gère commit et reprise.
+        if ($pdo->inTransaction()) {
+            return self::applyLocked($userId, $delta, $reason, $idemKey, $refType, $refId, $actor, $actorId);
+        }
         for ($try = 1; ; $try++) {
             try {
                 $pdo->beginTransaction();
