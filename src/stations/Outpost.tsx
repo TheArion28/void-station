@@ -1,19 +1,15 @@
 import { useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { useControls } from 'leva'
 import type { Group } from 'three'
+import { useControls } from '../dev/controls'
 import Hotspot from './Hotspot'
-import { HOTSPOT_INFOS } from './infos'
 import type { StationProps } from './types'
-
 
 const HULL = '#a3adbf'
 const DARK = '#5a6275'
 const ACCENT = '#4fd1c5'
 
-const INFOS = HOTSPOT_INFOS
-
-export default function Outpost({ selected, onSelect }: StationProps) {
+export default function Outpost({ selected, onSelect, infos }: StationProps) {
   const { coreRadius, coreHeight, armCount, armLength, ringSpeed } = useControls('OUTPOST', {
     coreRadius: { value: 1.2, min: 0.6, max: 2.5, step: 0.1 },
     coreHeight: { value: 3, min: 1.5, max: 6, step: 0.1 },
@@ -76,9 +72,9 @@ export default function Outpost({ selected, onSelect }: StationProps) {
           <meshStandardMaterial color={HULL} metalness={0.3} roughness={0.5} />
         </mesh>
       </group>
-      <Hotspot info={INFOS.reactor} position={[coreRadius * 0.8, bottom - 0.3, 0]} active={selected === 'reactor'} onSelect={onSelect} />
-      <Hotspot info={INFOS.extractor} position={[drillX, bottom - 1, 0]} active={selected === 'extractor'} onSelect={onSelect} />
-      <Hotspot info={INFOS.command} position={[coreRadius * 0.75, coreHeight / 2 + coreRadius * 0.6, 0]} active={selected === 'command'} onSelect={onSelect} />
+      <Hotspot info={infos.reactor} position={[coreRadius * 0.8, bottom - 0.3, 0]} active={selected === 'reactor'} onSelect={onSelect} />
+      <Hotspot info={infos.extractor} position={[drillX, bottom - 1, 0]} active={selected === 'extractor'} onSelect={onSelect} />
+      <Hotspot info={infos.command} position={[coreRadius * 0.75, coreHeight / 2 + coreRadius * 0.6, 0]} active={selected === 'command'} onSelect={onSelect} />
     </group>
   )
 }

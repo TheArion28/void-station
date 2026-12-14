@@ -1,6 +1,9 @@
+import type { StationState } from '../api/client'
+import type { StringId } from '../i18n/t'
+import { t, tf } from '../i18n/t'
 import type { HotspotInfo } from './Hotspot'
-import { t } from '../i18n/t'
 
+/** Contenu de démonstration (visiteur non connecté, station de guilde). */
 export const HOTSPOT_INFOS: Record<string, HotspotInfo> = {
   reactor: { id: 'reactor', title: t('panel.reactor.title'), status: t('state.nominal'), lines: [t('panel.reactor.l1'), t('panel.reactor.l2')] },
   extractor: { id: 'extractor', title: t('panel.extractor.title'), status: t('state.active'), lines: [t('panel.extractor.l1'), t('panel.extractor.l2')] },
@@ -8,4 +11,53 @@ export const HOTSPOT_INFOS: Record<string, HotspotInfo> = {
   core: { id: 'core', title: t('panel.core.title'), status: t('state.nominal'), lines: [t('panel.core.l1'), t('panel.core.l2')] },
   dock: { id: 'dock', title: t('panel.dock.title'), status: t('state.online'), lines: [t('panel.dock.l1'), t('panel.dock.l2')] },
   council: { id: 'council', title: t('panel.council.title'), status: t('state.standby'), lines: [t('panel.council.l1'), t('panel.council.l2')] },
+}
+
+const RELAY: Record<StationState['relay']['state'], StringId> = {
+  broken: 'relay.broken',
+  repairing: 'relay.repairing',
+  repaired: 'relay.repaired',
+}
+
+/** Panneaux holographiques : valeurs réelles de la station du joueur, sinon démonstration. */
+export function buildInfos(game: StationState | null): Record<string, HotspotInfo> {
+  if (!game) return HOTSPOT_INFOS
+  const { relay, extractor, energy } = game
+
+  const extractorStatus: StringId = extractor.active
+    ? extractor.full
+      ? 'state.paused'
+      : 'state.active'
+    : relay.state === 'repaired'
+      ? 'state.ready'
+      : 'state.locked'
+
+  return {
+    ...HOTSPOT_INFOS,
+    reactor: {
+      id: 'reactor',
+      title: t('panel.reactor.title'),
+      status: t('state.nominal'),
+      lines: [
+        tf('panel.game.production', { n: energy.production }),
+        tf('panel.game.demand', { n: energy.demand }),
+        tf('panel.game.margin', { n: energy.margin }),
+      ],
+    },
+    extractor: {
+      id: 'extractor',
+      title: t('panel.extractor.title'),
+      status: t(extractorStatus),
+      lines: [
+        tf('panel.game.rate', { n: extractor.rate_per_min }),
+        tf('panel.game.metal', { n: game.metal, cap: game.capacity }),
+      ],
+    },
+    command: {
+      id: 'command',
+      title: t('panel.command.title'),
+      status: t('state.online'),
+      lines: [tf('panel.game.relay', { state: t(RELAY[relay.state]) }), t('panel.command.l1')],
+    },
+  }
 }

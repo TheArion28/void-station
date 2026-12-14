@@ -1,25 +1,36 @@
-import { Suspense, lazy, useEffect, useState } from 'react'
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
 import { STATION_HOTSPOTS, type StationId } from './stations/types'
+import { buildInfos } from './stations/infos'
 import Hud from './ui/Hud'
 import Nova from './ui/Nova'
 import StationSwitcher from './ui/StationSwitcher'
 import ModuleList from './ui/ModuleList'
 import Fallback2D from './ui/Fallback2D'
 import AudioToggle from './ui/AudioToggle'
+import AuthPanel from './ui/AuthPanel'
+import StationPanel from './ui/StationPanel'
+import TokenPage from './ui/TokenPage'
 import { canUseWebGL } from './utils/webgl'
 import { t } from './i18n/t'
 import { blip, setAmbienceStation } from './audio/ambience'
+import { useGame } from './state/useGame'
+import './ui/game.css'
 
-// Chargement differe : three.js n'est telecharge que si WebGL est disponible
+// Chargement différé : three.js n'est téléchargé que si WebGL est disponible
 const Scene3D = lazy(() => import('./scene/Scene3D'))
 
 const FADE_MS = 350
 
-export default function App() {
+function Game() {
   const [webgl] = useState(canUseWebGL)
   const [station, setStation] = useState<StationId>('outpost')
   const [selected, setSelected] = useState<string | null>(null)
   const [fading, setFading] = useState(false)
+  const game = useGame()
+
+  // Station du joueur (OUTPOST) : valeurs réelles ; station de guilde : aperçu
+  const real = station === 'outpost' ? game.state : null
+  const infos = useMemo(() => buildInfos(real), [real])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -59,17 +70,46 @@ export default function App() {
     <div className="viewport">
       {webgl ? (
         <Suspense fallback={<div className="loading" role="status">{t('loading.station')}</div>}>
-          <Scene3D station={station} selected={current} onSelect={select} />
+          <Scene3D station={station} selected={current} onSelect={select} infos={infos} />
         </Suspense>
       ) : (
-        <Fallback2D selected={current} />
+        <Fallback2D selected={current} infos={infos} />
       )}
       <div className={fading ? 'fade on' : 'fade'} aria-hidden="true" />
       <StationSwitcher station={station} disabled={fading} onChange={switchTo} />
       <ModuleList station={station} selected={current} onSelect={select} />
       <AudioToggle />
-      <Hud station={station} />
-      <Nova station={station} selected={current} />
+      <Hud station={station} game={real} />
+      <Nova station={station} selected={current} game={real} />
+
+      {game.phase === 'loading' && <div className="side card" role="status">{t('game.loading')}</div>}
+      {game.phase === 'anonymous' && <AuthPanel onLoggedIn={() => void game.loggedIn()} />}
+      {game.phase === 'error' && (
+        <div className="side card" role="alert">
+          <p className="card-error">{t('game.error')}</p>
+          <button type="button" className="primary-btn" onClick={game.reload}>{t('game.retry')}</button>
+        </div>
+      )}
+      {game.phase === 'ready' && game.state && (
+        <StationPanel
+          username={game.username}
+          state={game.state}
+          revision={game.revision}
+          busy={game.busy}
+          notice={game.notice}
+          onRepair={() => void game.act('repair')}
+          onExtract={() => void game.act('extract')}
+          onRefresh={() => void game.refresh()}
+          onLogout={() => void game.logout()}
+        />
+      )}
     </div>
   )
+}
+
+export default function App() {
+  const path = window.location.pathname
+  if (path === '/verifier') return <TokenPage kind="verify" />
+  if (path === '/reinitialiser') return <TokenPage kind="reset" />
+  return <Game />
 }

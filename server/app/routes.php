@@ -3,8 +3,15 @@ declare(strict_types=1);
 
 use App\Core\Router;
 use App\Http\AuthController;
+use App\Http\PageController;
 use App\Http\StationController;
 use App\Http\WalletController;
+
+// Pages du front (étape 9) : une seule application, servie par PHP pour recevoir les en-têtes de sécurité.
+// /verifier et /reinitialiser reçoivent le jeton dans le fragment (#), qui n'arrive jamais au serveur.
+Router::get('/', [PageController::class, 'index']);
+Router::get('/verifier', [PageController::class, 'index']);
+Router::get('/reinitialiser', [PageController::class, 'index']);
 
 // Comptes joueurs. Les POST exigent un jeton CSRF (vérifié par le Router avant les middlewares).
 Router::get('/api/session', [AuthController::class, 'session'], ['throttle:session,60,60', 'session']);

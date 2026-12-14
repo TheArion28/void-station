@@ -16,3 +16,8 @@
 - DEC-031 [P] Station : le temps vient de MariaDB (UNIX_TIMESTAMP), jamais du client ni de l'horloge des VM. Extraction créditée à la lecture suivante, par unités de 30 s, clé d'idempotence par fenêtre.
 - DEC-032 [P] Verrouillage : station puis portefeuille, toujours dans cet ordre. Ledger::apply s'insère dans la transaction de l'appelant.
 - DEC-033 [P] Énergie 0.1a : puissance constante (30 UP, demande 8 + 12 avec extracteur). Le scénario de panne et le délestage (0.1b) ne sont pas encore codés.
+- DEC-034 [P] Front : build Vite déployé dans public/ du vhost du jeu (même origine, pas de CORS). La page est servie par PHP (route /) pour recevoir CSP, HSTS et les autres en-têtes ; les fichiers de assets/ sont servis par Apache (cache immutable).
+- DEC-035 [P] Liens des e-mails : /verifier#<jeton> et /reinitialiser#<jeton>. Le jeton est dans le fragment (jamais envoyé au serveur, absent des journaux Apache), utilisé après un clic, puis effacé de la barre d'adresse.
+- DEC-036 [P] Leva (réglages de la greybox) uniquement en développement : la CSP du jeu interdit ses styles en ligne ; il est absent du build de production.
+- DEC-037 [O] Renvoi du lien d'activation : absent. Un lien expiré (24 h) ne peut pas être redemandé. À traiter (étape 6C) avant l'ouverture des inscriptions.
+- DEC-038 [P] Comptes créés par l'administrateur : app/cli_create_player.php (compte actif, mot de passe lu sur l'entrée standard). Les inscriptions publiques restent fermées.

@@ -1,18 +1,14 @@
 import { useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { useControls } from 'leva'
 import type { Group } from 'three'
+import { useControls } from '../dev/controls'
 import Hotspot from './Hotspot'
-import { HOTSPOT_INFOS } from './infos'
 import type { StationProps } from './types'
-
 
 const HULL = '#d9dde6'
 const TRIM = '#8f96a8'
 const GOLD = '#d4af37'
 const CORE = '#6b8cff'
-
-const INFOS = HOTSPOT_INFOS
 
 function Ring({ y, radius, spokes, speed }: { y: number; radius: number; spokes: number; speed: number }) {
   const ref = useRef<Group>(null)
@@ -47,7 +43,7 @@ function Ring({ y, radius, spokes, speed }: { y: number; radius: number; spokes:
   )
 }
 
-export default function Citadel({ selected, onSelect }: StationProps) {
+export default function Citadel({ selected, onSelect, infos }: StationProps) {
   const { spireHeight, ringCount, ringSpacing, baseRadius, ringSpeed } = useControls('CITADEL', {
     spireHeight: { value: 14, min: 10, max: 20, step: 0.5 },
     ringCount: { value: 3, min: 2, max: 4, step: 1 },
@@ -67,31 +63,22 @@ export default function Citadel({ selected, onSelect }: StationProps) {
 
   return (
     <group>
-      {/* Fleche hexagonale */}
       <mesh>
         <cylinderGeometry args={[1.2, 2, spireHeight, 6]} />
         <meshStandardMaterial color={HULL} metalness={0.3} roughness={0.4} />
       </mesh>
-
-      {/* Couronne du conseil */}
       <mesh position={[0, top + 1.5, 0]}>
         <coneGeometry args={[1.2, 3, 6]} />
         <meshStandardMaterial color={GOLD} metalness={0.5} roughness={0.3} />
       </mesh>
-
-      {/* Socle massif */}
       <mesh position={[0, bottom - 0.75, 0]}>
         <cylinderGeometry args={[4, 3, 1.5, 6]} />
         <meshStandardMaterial color={TRIM} metalness={0.3} roughness={0.5} />
       </mesh>
-
-      {/* Coeur bleu */}
       <mesh position={[0, bottom - 2.2, 0]}>
         <sphereGeometry args={[1.6, 32, 16]} />
         <meshStandardMaterial color={CORE} emissive={CORE} emissiveIntensity={1.5} />
       </mesh>
-
-      {/* Pylones d'amarrage */}
       {docks.map((angle) => (
         <group key={angle} rotation={[0, angle, 0]} position={[0, bottom - 0.75, 0]}>
           <mesh position={[7, 0, 0]}>
@@ -104,15 +91,12 @@ export default function Citadel({ selected, onSelect }: StationProps) {
           </mesh>
         </group>
       ))}
-
-      {/* Anneaux etages */}
       {rings.map((r, i) => (
         <Ring key={i} y={r.y} radius={r.radius} spokes={6} speed={r.speed} />
       ))}
-
-      <Hotspot info={INFOS.core} position={[2.2, bottom - 2.2, 0]} active={selected === 'core'} onSelect={onSelect} size={0.45} />
-      <Hotspot info={INFOS.dock} position={[11.5, bottom + 0.2, 0]} active={selected === 'dock'} onSelect={onSelect} size={0.45} />
-      <Hotspot info={INFOS.council} position={[1.6, top + 2, 0]} active={selected === 'council'} onSelect={onSelect} size={0.45} />
+      <Hotspot info={infos.core} position={[2.2, bottom - 2.2, 0]} active={selected === 'core'} onSelect={onSelect} size={0.45} />
+      <Hotspot info={infos.dock} position={[11.5, bottom + 0.2, 0]} active={selected === 'dock'} onSelect={onSelect} size={0.45} />
+      <Hotspot info={infos.council} position={[1.6, top + 2, 0]} active={selected === 'council'} onSelect={onSelect} size={0.45} />
     </group>
   )
 }

@@ -1,8 +1,10 @@
 import { t } from '../i18n/t'
-import { HOTSPOT_INFOS } from '../stations/infos'
+import type { HotspotInfo } from '../stations/Hotspot'
 
-export default function Fallback2D({ selected }: { selected: string | null }) {
-  const info = selected ? HOTSPOT_INFOS[selected] : null
+type Props = { selected: string | null; infos: Record<string, HotspotInfo> }
+
+export default function Fallback2D({ selected, infos }: Props) {
+  const info = selected ? infos[selected] : null
 
   return (
     <main className="fallback">
