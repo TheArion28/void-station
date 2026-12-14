@@ -77,6 +77,14 @@ final class AdjustmentApplier
     private static function apply(array $r): string
     {
         $id = (int) $r['id'];
+        // Le joueur voit son extraction « en attente » (pas encore inscrite au registre). On l'inscrit d'abord : un débit ne doit
+        // pas être refusé pour solde insuffisant alors que le joueur dispose du métal qu'il voit. Un échec ici ne bloque pas
+        // l'ajustement (il sera simplement évalué sur le solde inscrit).
+        try {
+            Station::settle((int) $r['user_id']);
+        } catch (Throwable $ex) {
+            Logger::error('adjustment_settle_failed', ['id' => $id, 'err' => $ex->getMessage()]);
+        }
         $pdo = Db::pdo();
         try {
             $pdo->beginTransaction();

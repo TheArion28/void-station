@@ -2,8 +2,8 @@
 declare(strict_types=1);
 
 /**
- * Verifie que les classes de l'economie se chargent (un fichier PHP qui ne compile pas donne un 500 sur toutes ses pages).
- * Usage : php check-load.php   Sortie : OK, ou la liste des classes qui ne se chargent pas (code de sortie 1).
+ * Verifie que les classes de l'economie et de la station se chargent (un fichier PHP qui ne compile pas donne un 500
+ * sur toutes ses pages). Usage : php check-load.php   Sortie : OK, ou la liste des classes qui ne se chargent pas (code 1).
  */
 define('BASE_PATH', dirname(__DIR__, 2));
 define('APP_PROFILE', 'hq');
@@ -20,6 +20,9 @@ foreach ([
     \App\Game\AdjustmentApplier::class,
     \App\Game\AdjustmentRules::class,
     \App\Game\Reconciliation::class,
+    \App\Game\Station::class,
+    \App\Game\Rules::class,
+    \App\Game\Ledger::class,
 ] as $class) {
     try {
         if (!class_exists($class)) {

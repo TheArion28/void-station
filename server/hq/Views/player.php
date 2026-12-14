@@ -20,7 +20,7 @@ use Hq\Labels;
     <dt>Statut</dt><dd><?= e(Labels::status((string) $p['status'])) ?></dd>
     <dt>Créé le (UTC)</dt><dd><?= e(substr((string) $p['created_at'], 0, 16)) ?></dd>
     <dt>Dernière connexion (UTC)</dt><dd><?= e($p['last_login_at'] === null ? '—' : substr((string) $p['last_login_at'], 0, 16)) ?></dd>
-    <dt>Métal</dt><dd><?= e($p['metal'] === null ? '—' : (string) $p['metal']) ?></dd>
+    <dt>Métal inscrit au registre</dt><dd><?= e($p['metal'] === null ? '—' : (string) $p['metal']) ?></dd>
     <dt>Écritures du registre</dt><dd><?= e((string) ($p['seq'] ?? 0)) ?></dd>
   </dl>
 <?php if ($openAdj !== null): ?>
@@ -28,6 +28,7 @@ use Hq\Labels;
 <?php elseif ($canRequest && $p['status'] === 'active' && $p['metal'] !== null): ?>
   <p><a class="btn" href="/economie/joueur/<?= e((string) $p['id']) ?>/ajustement">Demander un ajustement de métal</a></p>
 <?php endif; ?>
+  <p class="small">Le joueur voit en plus l’extraction des dernières minutes, pas encore inscrite au registre (moins de 10 minutes de production). Elle est inscrite avant tout ajustement du personnel.</p>
   <p class="small">Les adresses e-mail et les mots de passe des joueurs ne sont pas accessibles depuis le HQ.</p>
 </section>
 

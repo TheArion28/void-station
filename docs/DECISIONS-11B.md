@@ -1,0 +1,7 @@
+# VOID STATION - Decisions de l'etape 11B (hors V1.5 gelee)
+
+- DEC-047 [P] (traitee) Credit de l'extracteur par blocs. Une simple lecture n'ecrit plus au registre tant qu'un bloc complet n'est pas du ; l'extraction due est ajoutee a ce que le joueur voit (« en attente »). Aucun changement de schema, d'API ni de front.
+- DEC-065 [P] Quand l'extraction est inscrite au registre : (1) a toute action du joueur ; (2) quand l'extraction due remplit le stock (ou que le stock est deja plein : l'extracteur repart de maintenant) ; (3) des qu'un bloc de 20 unites (10 min de production) est du ; (4) avant tout ajustement du personnel (Station::settle). Reglage : Rules::EXTRACT_BLOCK_UNITS.
+- DEC-066 [P] Le metal « en attente » n'est PAS dans le registre : le HQ, le rapprochement et le total du tableau de bord affichent le solde inscrit, qui peut etre inferieur de moins de 20 au metal vu par le joueur. La fiche joueur du HQ le precise.
+- DEC-067 [P] Un ajustement du personnel regle d'abord l'extraction en attente (ordre du registre : metal initial, extraction, ajustement) : un debit n'est jamais refuse pour « solde insuffisant » alors que le joueur dispose du metal qu'il voit. Un echec du reglement n'empeche pas l'ajustement (evalue alors sur le solde inscrit).
+- DEC-068 [P] L'action interne `settle` de Station n'est jamais exposee en HTTP (le controleur n'appelle que state, repair et extract).

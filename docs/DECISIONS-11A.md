@@ -7,5 +7,5 @@
 - DEC-060 [P] Rapprochement quotidien du registre (cote jeu, apres 03:00 UTC, ou a la demande) : revérifie toutes les chaines (signatures, soldes, continuite), le total des soldes contre la somme des ecritures, et recoupe chaque ecriture « adjustment » avec une demande appliquee (et inversement). Le resultat est lu par le HQ.
 - DEC-061 [P] Recoupement cote HQ : toute demande « appliquee » doit avoir une approbation dans la chaine signee du journal d'audit du HQ. Un ecart signale une ligne ecrite en base sans passer par le HQ.
 - DEC-062 [P] Le HQ n'affiche ni l'adresse e-mail ni le mot de passe d'un joueur. Consulter la fiche d'un joueur est journalise.
-- DEC-063 [O] Credit de l'extracteur par blocs (DEC-047) : reporte en 11B (il modifie Station.php, fichier central valide).
+- DEC-063 [P] Credit de l'extracteur par blocs (DEC-047) : traite en 11B (voir DECISIONS-11B.md).
 - DEC-064 [O] Plafonds et delais des ajustements : a regler apres usage reel.

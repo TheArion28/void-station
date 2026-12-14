@@ -11,18 +11,20 @@ use Throwable;
  * Station d'un joueur : relais à réparer, puis extracteur de métal (Alpha 0.1a).
  *
  * - Toute lecture et toute action passent par une transaction qui verrouille la station (puis le portefeuille).
- *   Ordre de verrouillage unique : station, puis wallet. Aucune interblocage possible avec Ledger::apply seul.
+ *   Ordre de verrouillage unique : station, puis wallet. Aucun interblocage possible avec Ledger::apply seul.
  * - Le temps vient UNIQUEMENT de MariaDB (UNIX_TIMESTAMP()), identique pour les deux VM (G3).
- * - L'extraction est « paresseuse » : créditée à la lecture suivante, par unités entières de 30 s.
+ * - L'extraction est « paresseuse » : due par unités entières de 30 s, depuis la dernière inscription.
+ *   Elle n'est INSCRITE au registre que par blocs (Rules::mustBook) : une lecture ne crée pas d'écriture tant qu'un bloc
+ *   complet n'est pas dû. Le métal « en attente » est ajouté à ce que le joueur voit (DEC-047, DEC-065).
  *   Stock plein : l'extracteur est en pause, rien ne s'accumule (DEC-013). Retour après 24 h : plafonné.
- * - Chaque crédit utilise la clé « ext:<joueur>:<début de fenêtre> » : un même intervalle n'est jamais payé deux fois.
+ * - Chaque inscription utilise la clé « ext:<joueur>:<début de fenêtre> » : un même intervalle n'est jamais payé deux fois.
  */
 final class Station
 {
-    /** @param string $action state | repair | extract */
+    /** @param string $action state | repair | extract | settle (réservé : règlement interne, jamais exposé en HTTP) */
     public static function run(int $userId, string $action): array
     {
-        if (!in_array($action, ['state', 'repair', 'extract'], true)) {
+        if (!in_array($action, ['state', 'repair', 'extract', 'settle'], true)) {
             throw new GameException('invalid_action');
         }
         self::prepare($userId);
@@ -45,6 +47,15 @@ final class Station
                 throw $ex;
             }
         }
+    }
+
+    /**
+     * Inscrit l'extraction en attente d'un joueur au registre. Appelé avant un ajustement du personnel : un débit ne doit
+     * pas être refusé pour « solde insuffisant » alors que le joueur dispose du métal qu'il voit.
+     */
+    public static function settle(int $userId): void
+    {
+        self::run($userId, 'settle');
     }
 
     private static function prepare(int $userId): void
@@ -74,6 +85,7 @@ final class Station
         $ready = $s['ready_ts'] === null ? null : (int) $s['ready_ts'];
         $active = (int) $s['extractor_active'] === 1;
         $last = $s['last_ts'] === null ? null : (int) $s['last_ts'];
+        $cap = Ledger::capacity();
 
         // 1. Fin de réparation (calculée à la lecture)
         if ($relay === 'repairing' && $ready !== null && $now >= $ready) {
@@ -81,25 +93,33 @@ final class Station
             $relay = 'repaired';
         }
 
-        // 2. Extraction due depuis la dernière lecture
+        // 2. Extraction due depuis la dernière inscription
+        $pending = 0;
         if ($active && $last !== null) {
-            $balance = (int) Db::val('SELECT metal FROM wallets WHERE user_id = ? FOR UPDATE', [$userId]);
             $units = intdiv(max(0, $now - $last), Rules::EXTRACT_SECONDS_PER_UNIT);
             if ($units > 0) {
-                $room = max(0, Ledger::capacity() - $balance);
-                if ($units <= $room) {
-                    $credit = $units;
-                    $newLast = $last + $units * Rules::EXTRACT_SECONDS_PER_UNIT;
+                // Lecture simple : le verrou du portefeuille n'est pris que si l'on va écrire
+                $balance = (int) Db::val('SELECT metal FROM wallets WHERE user_id = ?', [$userId]);
+                if (Rules::mustBook($action, $units, max(0, $cap - $balance))) {
+                    $balance = (int) Db::val('SELECT metal FROM wallets WHERE user_id = ? FOR UPDATE', [$userId]);
+                    $room = max(0, $cap - $balance);
+                    if ($units <= $room) {
+                        $credit = $units;
+                        $newLast = $last + $units * Rules::EXTRACT_SECONDS_PER_UNIT;
+                    } else {
+                        // Stock plein ou presque : on crédite ce qui rentre et l'extracteur repart de maintenant
+                        $credit = $room;
+                        $newLast = $now;
+                    }
+                    if ($credit > 0) {
+                        Ledger::apply($userId, $credit, 'extraction', 'ext:' . $userId . ':' . $last, 'station', 'extractor');
+                    }
+                    Db::exec('UPDATE stations SET last_extracted_at = FROM_UNIXTIME(?) WHERE user_id = ?', [$newLast, $userId]);
+                    $last = $newLast;
                 } else {
-                    // Stock plein ou presque : on crédite ce qui rentre et l'extracteur repart de maintenant
-                    $credit = $room;
-                    $newLast = $now;
+                    // Pas d'écriture : mustBook garantit ici units < place restante et units < un bloc
+                    $pending = $units;
                 }
-                if ($credit > 0) {
-                    Ledger::apply($userId, $credit, 'extraction', 'ext:' . $userId . ':' . $last, 'station', 'extractor');
-                }
-                Db::exec('UPDATE stations SET last_extracted_at = FROM_UNIXTIME(?) WHERE user_id = ?', [$newLast, $userId]);
-                $last = $newLast;
             }
         }
 
@@ -133,9 +153,8 @@ final class Station
             }
         }
 
-        // 4. État renvoyé au client
-        $metal = (int) Ledger::balance($userId);
-        $cap = Ledger::capacity();
+        // 4. État renvoyé au client : métal inscrit + extraction en attente
+        $metal = (int) Ledger::balance($userId) + $pending;
         $demand = Rules::POWER_COMMAND + ($active ? Rules::POWER_EXTRACTOR : 0);
         $out = [
             'metal' => $metal,
@@ -149,6 +168,7 @@ final class Station
                 'active' => $active,
                 'rate_per_min' => Rules::EXTRACT_RATE_PER_MIN,
                 'full' => $active && $metal >= $cap,
+                'pending' => $pending,
             ],
             'energy' => [
                 'production' => Rules::POWER_REACTOR,
