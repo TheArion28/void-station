@@ -7,7 +7,8 @@ export type StationState = {
   metal: number
   capacity: number
   relay: { state: RelayState; seconds_left: number; cost: number }
-  extractor: { active: boolean; rate_per_min: number; full: boolean; pending: number; shed: boolean }
+  // paused (0.1b-4) : lancé mais en veille, stock plein (DEC-087). Optionnel : absent des réponses antérieures à la 0.1b-4
+  extractor: { active: boolean; rate_per_min: number; full: boolean; pending: number; shed: boolean; paused?: boolean }
   energy: {
     production: number
     demand: number

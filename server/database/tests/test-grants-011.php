@@ -17,4 +17,4 @@ $t('station_pauses : creation d\'une periode', fn() => Db::exec("INSERT INTO sta
 $t('station_pauses : fermeture (date de fin)', fn() => Db::exec('UPDATE station_pauses SET paused_until = paused_until WHERE id = 0'), !$hq);
 $t('station_pauses : modification du debut refusee', fn() => Db::exec('UPDATE station_pauses SET paused_from = paused_from WHERE id = 0'), false);
 $t('station_pauses : modification du joueur refusee', fn() => Db::exec('UPDATE station_pauses SET user_id = user_id WHERE id = 0'), false);
-$t('station_pauses : suppression refusee', fn() => Db::exec('DELETE FROM station_pauses WHERE id = 0'), false);
+$t('station_pauses : suppression (purge du cron, droits 012)', fn() => Db::exec('DELETE FROM station_pauses WHERE id = 0'), !$hq);

@@ -28,6 +28,7 @@ foreach ([
     \App\Game\Ledger::class,
     \App\Game\EnergyModel::class,
     \App\Game\FaultRules::class,
+    \App\Game\PausePurge::class,
     \App\Game\FaultActivator::class,
 ] as $class) {
     try {

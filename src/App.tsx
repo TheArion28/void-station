@@ -15,6 +15,7 @@ import { t } from './i18n/t'
 import { blip, setAmbienceStation } from './audio/ambience'
 import { useGame } from './state/useGame'
 import './ui/game.css'
+import './ui/layout.css'
 
 // Chargement différé : three.js n'est téléchargé que si WebGL est disponible
 const Scene3D = lazy(() => import('./scene/Scene3D'))
@@ -76,33 +77,36 @@ function Game() {
         <Fallback2D selected={current} infos={infos} />
       )}
       <div className={fading ? 'fade on' : 'fade'} aria-hidden="true" />
-      <StationSwitcher station={station} disabled={fading} onChange={switchTo} />
-      <ModuleList station={station} selected={current} onSelect={select} />
-      <AudioToggle />
-      <Hud station={station} game={real} />
-      <Nova station={station} selected={current} game={real} />
+      {/* Calque d'interface : positions absolues sur grand écran, grille sans chevauchement sur petit écran (ui/layout.css) */}
+      <div className="ui">
+        <StationSwitcher station={station} disabled={fading} onChange={switchTo} />
+        <ModuleList station={station} selected={current} onSelect={select} />
+        <AudioToggle />
+        <Hud station={station} game={real} />
+        <Nova station={station} selected={current} game={real} />
 
-      {game.phase === 'loading' && <div className="side card" role="status">{t('game.loading')}</div>}
-      {game.phase === 'anonymous' && <AuthPanel onLoggedIn={() => void game.loggedIn()} />}
-      {game.phase === 'error' && (
-        <div className="side card" role="alert">
-          <p className="card-error">{t('game.error')}</p>
-          <button type="button" className="primary-btn" onClick={game.reload}>{t('game.retry')}</button>
-        </div>
-      )}
-      {game.phase === 'ready' && game.state && (
-        <StationPanel
-          username={game.username}
-          state={game.state}
-          revision={game.revision}
-          busy={game.busy}
-          notice={game.notice}
-          onRepair={() => void game.act('repair')}
-          onExtract={() => void game.act('extract')}
-          onRefresh={() => void game.refresh()}
-          onLogout={() => void game.logout()}
-        />
-      )}
+        {game.phase === 'loading' && <div className="side card" role="status">{t('game.loading')}</div>}
+        {game.phase === 'anonymous' && <AuthPanel onLoggedIn={() => void game.loggedIn()} />}
+        {game.phase === 'error' && (
+          <div className="side card" role="alert">
+            <p className="card-error">{t('game.error')}</p>
+            <button type="button" className="primary-btn" onClick={game.reload}>{t('game.retry')}</button>
+          </div>
+        )}
+        {game.phase === 'ready' && game.state && (
+          <StationPanel
+            username={game.username}
+            state={game.state}
+            revision={game.revision}
+            busy={game.busy}
+            notice={game.notice}
+            onRepair={() => void game.act('repair')}
+            onExtract={() => void game.act('extract')}
+            onRefresh={() => void game.refresh()}
+            onLogout={() => void game.logout()}
+          />
+        )}
+      </div>
     </div>
   )
 }
