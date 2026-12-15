@@ -1,0 +1,107 @@
+// Simule l'API PHP (memes champs, memes codes, memes statuts, memes regles CSRF) pour tester le front.
+type Json = Record<string, unknown>
+
+export type Mock = {
+  state: {
+    csrf: string
+    loggedIn: boolean
+    username: string
+    metal: number
+    relay: 'broken' | 'repairing' | 'repaired'
+    secondsLeft: number
+    extractor: boolean
+    batteryPercent: number
+    faultEndsAt: number | null // instant (ms) de fin de la panne, null : aucune
+    shed: boolean
+    verifyToken: string
+    calls: string[]
+  }
+  fetch: typeof fetch
+}
+
+export function makeMock(): Mock {
+  const state: Mock['state'] = {
+    csrf: 'csrf-1', loggedIn: false, username: 'Dorian', metal: 40, relay: 'broken', secondsLeft: 0, extractor: false,
+    batteryPercent: 33, faultEndsAt: null, shed: false, verifyToken: 'ab'.repeat(32), calls: [],
+  }
+  const faultOn = () => state.faultEndsAt !== null && Date.now() < state.faultEndsAt
+  const station = (extra: Json = {}): Json => {
+    const fault = faultOn()
+    const shed = fault && state.extractor && state.shed
+    const lighting = !fault || (!state.extractor && state.batteryPercent > 0)
+    const demand = 13 + (state.extractor && !shed ? 12 : 0) + (lighting ? 3 : 0)
+    const production = fault ? 15 : 30
+    return {
+      ok: true, metal: state.metal, capacity: 200,
+      relay: { state: state.relay, seconds_left: state.secondsLeft, cost: 20 },
+      extractor: { active: state.extractor, rate_per_min: 2, full: false, pending: 0, shed },
+      energy: {
+        production, demand, margin: production - demand, lighting,
+        battery: { stored: Math.round(state.batteryPercent * 18), max: 1800, percent: state.batteryPercent },
+        fault: { ongoing: fault, ends_in: fault ? Math.max(1, Math.ceil(((state.faultEndsAt ?? 0) - Date.now()) / 1000)) : 0 },
+      },
+      ...extra,
+    }
+  }
+  const res = (status: number, body: Json) =>
+    new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+
+  const mockFetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    const path = String(input)
+    const method = (init?.method ?? 'GET').toUpperCase()
+    const h = new Headers(init?.headers)
+    const body = init?.body ? (JSON.parse(String(init.body)) as Json) : {}
+    state.calls.push(`${method} ${path}`)
+
+    if (method === 'POST') {
+      if (h.get('X-Requested-With') !== 'XMLHttpRequest') return res(419, { error: 'ajax-header' })
+      if (h.get('X-CSRF-Token') !== state.csrf) return res(419, { error: 'Jeton de sécurité expiré ou invalide (token).' })
+    }
+    switch (`${method} ${path}`) {
+      case 'GET /api/session':
+        return res(200, { authenticated: state.loggedIn, username: state.loggedIn ? state.username : null, csrf: state.csrf, registration_open: true })
+      case 'GET /api/station':
+        return state.loggedIn ? res(200, station()) : res(401, { error: 'auth' })
+      case 'POST /api/login':
+        if (body.identifier === state.username && body.password === 'Un-Mot-De-Passe-Solide-42') {
+          state.loggedIn = true
+          state.csrf = 'csrf-2'
+          return res(200, { ok: true })
+        }
+        return res(401, { ok: false, error: 'invalid_credentials' })
+      case 'POST /api/logout':
+        if (!state.loggedIn) return res(401, { error: 'auth' })
+        state.loggedIn = false
+        state.csrf = 'csrf-3'
+        return res(200, { ok: true })
+      case 'POST /api/station/repair':
+        if (!state.loggedIn) return res(401, { error: 'auth' })
+        if (state.relay !== 'broken') return res(200, station({ already: true }))
+        if (state.metal < 20) return res(409, { ok: false, error: 'insufficient_funds' })
+        state.metal -= 20
+        state.relay = 'repairing'
+        state.secondsLeft = 180
+        return res(200, station({ already: false }))
+      case 'POST /api/station/extract':
+        if (!state.loggedIn) return res(401, { error: 'auth' })
+        if (state.relay !== 'repaired') return res(409, { ok: false, error: 'relay_not_ready' })
+        if (faultOn() && !state.extractor) return res(409, { ok: false, error: 'fault_active' })
+        state.extractor = true
+        return res(200, station({ already: false }))
+      case 'POST /api/register':
+        if (String(body.password).length < 12) return res(422, { ok: false, errors: { password: 'password_short' } })
+        return res(200, { ok: true, message: 'registration_received' })
+      case 'POST /api/verify-email':
+        return body.token === state.verifyToken ? res(200, { ok: true }) : res(400, { ok: false, error: 'token_invalid' })
+      case 'POST /api/resend-verification':
+        return res(200, { ok: true, message: 'resend_requested' })
+      case 'POST /api/reset':
+        if (body.token !== state.verifyToken) return res(400, { ok: false, error: 'token_invalid' })
+        if (String(body.password).length < 12) return res(422, { ok: false, errors: { password: 'password_short' } })
+        return res(200, { ok: true })
+      default:
+        return res(404, { error: 'Page introuvable' })
+    }
+  }
+  return { state, fetch: mockFetch as typeof fetch }
+}

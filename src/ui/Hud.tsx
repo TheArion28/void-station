@@ -3,26 +3,27 @@ import { t, tf } from '../i18n/t'
 import type { StringId } from '../i18n/t'
 import type { StationId } from '../stations/types'
 
-type GaugeProps = { label: string; pct: number; text: string }
+type Tone = 'ok' | 'warn'
+type GaugeProps = { label: string; pct: number; text: string; tone?: Tone }
 
-function Gauge({ label, pct, text }: GaugeProps) {
+function Gauge({ label, pct, text, tone = 'ok' }: GaugeProps) {
   const v = Math.max(0, Math.min(100, Math.round(pct)))
   return (
     <div className="hud-item">
       <span className="hud-label">{label}</span>
       <div className="hud-bar" role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={v}>
-        <div className="hud-fill" style={{ width: `${v}%` }} />
+        <div className={tone === 'warn' ? 'hud-fill warn' : 'hud-fill'} style={{ width: `${v}%` }} />
       </div>
-      <span className="hud-value">{text}</span>
+      <span className={tone === 'warn' ? 'hud-value warn' : 'hud-value'}>{text}</span>
     </div>
   )
 }
 
-function Item({ label, value }: { label: string; value: string }) {
+function Item({ label, value, tone = 'ok' }: { label: string; value: string; tone?: Tone }) {
   return (
     <div className="hud-item">
       <span className="hud-label">{label}</span>
-      <span className="hud-value ok">{value}</span>
+      <span className={tone === 'warn' ? 'hud-value warn' : 'hud-value ok'}>{value}</span>
     </div>
   )
 }
@@ -39,7 +40,14 @@ export default function Hud({ station, game }: { station: StationId; game: Stati
 
   if (game) {
     const { energy, extractor, relay } = game
-    const extractorText: StringId = extractor.active ? (extractor.full ? 'state.full' : 'state.active') : 'state.off'
+    const fault = energy.fault.ongoing
+    const extractorText: StringId = !extractor.active
+      ? 'state.off'
+      : extractor.shed
+        ? 'state.shed'
+        : extractor.full
+          ? 'state.full'
+          : 'state.active'
     return (
       <header className="hud">
         <div className="hud-title">{title}</div>
@@ -49,9 +57,18 @@ export default function Hud({ station, game }: { station: StationId; game: Stati
             label={t('hud.energy')}
             pct={(energy.demand / Math.max(1, energy.production)) * 100}
             text={tf('station.energy.value', { demand: energy.demand, production: energy.production })}
+            tone={energy.margin < 0 ? 'warn' : 'ok'}
           />
+          <Gauge
+            label={t('hud.battery')}
+            pct={energy.battery.percent}
+            text={tf('station.battery.value', { n: energy.battery.percent })}
+            tone={fault ? 'warn' : 'ok'}
+          />
+          <Item label={t('hud.lighting')} value={t(energy.lighting ? 'state.active' : 'state.shed')} tone={energy.lighting ? 'ok' : 'warn'} />
           <Item label={t('hud.relay')} value={t(RELAY[relay.state])} />
-          <Item label={t('hud.extractor')} value={t(extractorText)} />
+          <Item label={t('hud.extractor')} value={t(extractorText)} tone={extractor.shed ? 'warn' : 'ok'} />
+          {fault && <Item label={t('hud.fault')} value={t('state.ongoing')} tone="warn" />}
         </div>
       </header>
     )

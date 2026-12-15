@@ -10,6 +10,7 @@ const MAP: Record<string, StringId> = {
   invalid_credentials: 'err.invalid_credentials',
   insufficient_funds: 'err.insufficient_funds',
   relay_not_ready: 'err.relay_not_ready',
+  fault_active: 'err.fault_active',
   token_invalid: 'err.token_invalid',
   registration_closed: 'err.registration_closed',
   username_taken: 'err.username_taken',

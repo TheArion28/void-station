@@ -20,8 +20,13 @@ const RELAY: Record<StationState['relay']['state'], StringId> = {
   repaired: 'relay.repaired',
 }
 
-function mmss(total: number): string {
-  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`
+/** m:ss, ou h:mm:ss au-delà d'une heure (les pannes durent jusqu'à 3 h). */
+function clock(total: number): string {
+  const s = Math.max(0, Math.floor(total))
+  const h = Math.floor(s / 3600)
+  const m = Math.floor((s % 3600) / 60)
+  const sec = String(s % 60).padStart(2, '0')
+  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`
 }
 
 /** Compte à rebours local. Remonté à chaque nouvelle réponse du serveur (key), qui reste l'autorité. */
@@ -32,17 +37,20 @@ function Countdown({ seconds, onDone }: { seconds: number; onDone: () => void })
     return () => window.clearInterval(id)
   }, [])
   useEffect(() => {
-    if (elapsed === seconds) onDone()
+    // seconds > 0 : un décompte à zéro dès le départ ne doit jamais relancer une relecture en boucle
+    if (seconds > 0 && elapsed === seconds) onDone()
   }, [elapsed, seconds, onDone])
-  return <span role="timer">{mmss(Math.max(0, seconds - elapsed))}</span>
+  return <span role="timer">{clock(Math.max(0, seconds - elapsed))}</span>
 }
 
-/** Station du joueur : métal, relais, extracteur. Les boutons ne font que demander : le serveur décide. */
+/** Station du joueur : métal, énergie, relais, extracteur. Les boutons ne font que demander : le serveur décide. */
 export default function StationPanel({ username, state, revision, busy, notice, onRepair, onExtract, onRefresh, onLogout }: Props) {
+  const { energy, extractor } = state
+  const fault = energy.fault.ongoing
   const repairing = state.relay.state === 'repairing'
   const poor = state.relay.state === 'broken' && state.metal < state.relay.cost
   const canRepair = state.relay.state === 'broken' && !busy && !poor
-  const canExtract = state.relay.state === 'repaired' && !state.extractor.active && !busy
+  const canExtract = state.relay.state === 'repaired' && !extractor.active && !busy && !fault
   const pct = Math.round((state.metal / Math.max(1, state.capacity)) * 100)
 
   return (
@@ -59,10 +67,26 @@ export default function StationPanel({ username, state, revision, busy, notice, 
           <span>{state.metal} / {state.capacity}</span>
         </dd>
         <dt>{t('station.energy')}</dt>
-        <dd>{tf('station.energy.value', { demand: state.energy.demand, production: state.energy.production })}</dd>
+        <dd>{tf('station.energy.value', { demand: energy.demand, production: energy.production })}</dd>
+        <dt>{t('station.battery')}</dt>
+        <dd>
+          <div className="meter" role="meter" aria-label={t('station.battery')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={energy.battery.percent}>
+            <div className={fault ? 'meter-fill warn' : 'meter-fill'} style={{ width: `${energy.battery.percent}%` }} />
+          </div>
+          <span>{tf('station.battery.value', { n: energy.battery.percent })}</span>
+        </dd>
+        <dt>{t('station.lighting')}</dt>
+        <dd>{t(energy.lighting ? 'state.active' : 'state.shed')}</dd>
         <dt>{t('station.relay')}</dt>
         <dd>{t(RELAY[state.relay.state])}</dd>
       </dl>
+
+      {fault && (
+        <div className="card-warn" role="status">
+          <p>{tf('station.fault.explain', { n: energy.production })}</p>
+          <p>{t('station.fault.active')} <Countdown key={`fault-${revision}`} seconds={energy.fault.ends_in} onDone={onRefresh} /></p>
+        </div>
+      )}
 
       {state.relay.state === 'broken' && (
         <button type="button" className="primary-btn" disabled={!canRepair} onClick={onRepair}>
@@ -72,21 +96,25 @@ export default function StationPanel({ username, state, revision, busy, notice, 
       {poor && <p className="card-note">{t('station.need_metal')}</p>}
       {repairing && (
         <p className="card-ok">
-          {t('station.repairing')} <Countdown key={revision} seconds={state.relay.seconds_left} onDone={onRefresh} />
+          {t('station.repairing')} <Countdown key={`repair-${revision}`} seconds={state.relay.seconds_left} onDone={onRefresh} />
         </p>
       )}
 
       <h3 className="card-sub">{t('station.extractor')}</h3>
       {state.relay.state !== 'repaired' && <p className="card-note">{t('station.extractor.locked')}</p>}
-      {state.relay.state === 'repaired' && !state.extractor.active && (
-        <button type="button" className="primary-btn" disabled={!canExtract} onClick={onExtract}>
-          {t('station.extract')}
-        </button>
+      {state.relay.state === 'repaired' && !extractor.active && (
+        <>
+          <button type="button" className="primary-btn" disabled={!canExtract} onClick={onExtract}>
+            {t('station.extract')}
+          </button>
+          {fault && <p className="card-note">{t('station.extractor.blocked')}</p>}
+        </>
       )}
-      {state.extractor.active && !state.extractor.full && (
-        <p className="card-ok" role="status">{tf('station.extractor.running', { n: state.extractor.rate_per_min })}</p>
+      {extractor.active && extractor.shed && <p className="card-warn" role="status">{t('station.extractor.shed')}</p>}
+      {extractor.active && !extractor.shed && !extractor.full && (
+        <p className="card-ok" role="status">{tf('station.extractor.running', { n: extractor.rate_per_min })}</p>
       )}
-      {state.extractor.active && state.extractor.full && <p className="card-note" role="status">{t('station.extractor.full')}</p>}
+      {extractor.active && !extractor.shed && extractor.full && <p className="card-note" role="status">{t('station.extractor.full')}</p>}
 
       {notice && <p className="card-error" role="alert">{t(notice)}</p>}
 

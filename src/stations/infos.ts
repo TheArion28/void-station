@@ -23,26 +23,33 @@ const RELAY: Record<StationState['relay']['state'], StringId> = {
 export function buildInfos(game: StationState | null): Record<string, HotspotInfo> {
   if (!game) return HOTSPOT_INFOS
   const { relay, extractor, energy } = game
+  const fault = energy.fault.ongoing
 
   const extractorStatus: StringId = extractor.active
-    ? extractor.full
-      ? 'state.paused'
-      : 'state.active'
+    ? extractor.shed
+      ? 'state.shed'
+      : extractor.full
+        ? 'state.paused'
+        : 'state.active'
     : relay.state === 'repaired'
       ? 'state.ready'
       : 'state.locked'
+
+  const reactorLines = [
+    tf('panel.game.production', { n: energy.production }),
+    tf('panel.game.demand', { n: energy.demand }),
+    tf('panel.game.margin', { n: energy.margin }),
+    tf('panel.game.battery', { n: energy.battery.percent }),
+  ]
+  if (fault) reactorLines.push(tf('panel.game.fault', { n: Math.max(1, Math.ceil(energy.fault.ends_in / 60)) }))
 
   return {
     ...HOTSPOT_INFOS,
     reactor: {
       id: 'reactor',
       title: t('panel.reactor.title'),
-      status: t('state.nominal'),
-      lines: [
-        tf('panel.game.production', { n: energy.production }),
-        tf('panel.game.demand', { n: energy.demand }),
-        tf('panel.game.margin', { n: energy.margin }),
-      ],
+      status: t(fault ? 'state.degraded' : 'state.nominal'),
+      lines: reactorLines,
     },
     extractor: {
       id: 'extractor',

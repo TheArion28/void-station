@@ -63,18 +63,19 @@ export function useGame() {
     else if (r.error === 'auth') toAnonymous()
   }, [apply, toAnonymous])
 
-  // Relecture régulière : 5 s pendant une réparation, 15 s quand l'extracteur tourne
+  // Relecture régulière : 5 s pendant une réparation, 15 s quand l'extracteur tourne ou pendant une panne,
+  // 60 s sinon (une panne décidée par le personnel doit finir par apparaître sans recharger la page)
   const relayState = state?.relay.state
   const extractorOn = state?.extractor.active
+  const faultOn = state?.energy.fault.ongoing
   useEffect(() => {
     if (phase !== 'ready') return
-    const delay = relayState === 'repairing' ? 5000 : extractorOn ? 15000 : 0
-    if (delay === 0) return
+    const delay = relayState === 'repairing' ? 5000 : extractorOn || faultOn ? 15000 : 60000
     const id = window.setInterval(() => {
       if (!document.hidden) void refresh()
     }, delay)
     return () => window.clearInterval(id)
-  }, [phase, relayState, extractorOn, refresh])
+  }, [phase, relayState, extractorOn, faultOn, refresh])
 
   useEffect(() => {
     if (phase !== 'ready') return

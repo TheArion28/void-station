@@ -12,16 +12,21 @@ const FOCUS: Record<string, StringId> = {
   council: 'nova.focus.council',
 }
 
-// Mode réel : pas de batterie ni d'éclairage en 0.1a, les messages décrivent ce qui existe
-const FOCUS_GAME: Record<string, StringId> = {
-  reactor: 'nova.game.reactor',
-  extractor: 'nova.game.extractor',
-  command: 'nova.focus.command',
+/** Mode réel : les messages décrivent l'état réel de la station (relais, panne, délestage). */
+function gameFocus(id: string, game: StationState): StringId | undefined {
+  if (id === 'reactor') return game.energy.fault.ongoing ? 'nova.game.reactor.fault' : 'nova.game.reactor'
+  if (id === 'extractor') return game.extractor.shed ? 'nova.game.extractor.shed' : 'nova.game.extractor'
+  if (id === 'command') return 'nova.focus.command'
+  return undefined
 }
 
 function gameMessage(game: StationState): StringId {
   if (game.relay.state === 'broken') return 'nova.game.relay.broken'
   if (game.relay.state === 'repairing') return 'nova.game.relay.repairing'
+  if (game.energy.fault.ongoing) {
+    if (!game.extractor.active) return 'nova.game.fault.idle'
+    return game.extractor.shed ? 'nova.game.fault.shed' : 'nova.game.fault.battery'
+  }
   if (!game.extractor.active) return 'nova.game.relay.ready'
   return game.extractor.full ? 'nova.game.extractor.full' : 'nova.game.extractor.running'
 }
@@ -31,8 +36,8 @@ type Props = { station: StationId; selected: string | null; game: StationState |
 export default function Nova({ station, selected, game }: Props) {
   const idle: StringId = station === 'citadel' ? 'nova.idle.citadel' : 'nova.idle.outpost'
   const base: StringId = game ? gameMessage(game) : idle
-  const focus = game ? FOCUS_GAME : FOCUS
-  const messageId: StringId = selected ? (focus[selected] ?? base) : base
+  const focused: StringId | undefined = selected ? (game ? gameFocus(selected, game) : FOCUS[selected]) : undefined
+  const messageId: StringId = focused ?? base
 
   return (
     <aside className="nova" aria-live="polite">

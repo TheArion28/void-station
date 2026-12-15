@@ -7,8 +7,15 @@ export type StationState = {
   metal: number
   capacity: number
   relay: { state: RelayState; seconds_left: number; cost: number }
-  extractor: { active: boolean; rate_per_min: number; full: boolean }
-  energy: { production: number; demand: number; margin: number }
+  extractor: { active: boolean; rate_per_min: number; full: boolean; pending: number; shed: boolean }
+  energy: {
+    production: number
+    demand: number
+    margin: number
+    lighting: boolean
+    battery: { stored: number; max: number; percent: number }
+    fault: { ongoing: boolean; ends_in: number }
+  }
   already?: boolean
 }
 

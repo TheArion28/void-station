@@ -84,3 +84,9 @@
     #05060a;
 }
 .page-card { width: min(380px, 100%); }
+
+/* 0.1b : alertes d'energie (prototype : teinte d'alerte provisoire) */
+.hud-fill.warn, .meter-fill.warn { background: #ffb347; }
+.hud-value.warn { color: #ffb347; }
+.card-warn { margin: 6px 0; padding: 6px 8px; color: #ffe2b8; background: rgba(255, 179, 71, 0.1); border-left: 3px solid #ffb347; border-radius: 3px; }
+.card-warn p { margin: 2px 0; }
