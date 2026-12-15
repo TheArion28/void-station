@@ -20,12 +20,13 @@ function gameFocus(id: string, game: StationState): StringId | undefined {
   return undefined
 }
 
-function gameMessage(game: StationState): StringId {
+export function gameMessage(game: StationState): StringId {
   if (game.relay.state === 'broken') return 'nova.game.relay.broken'
   if (game.relay.state === 'repairing') return 'nova.game.relay.repairing'
   if (game.energy.fault.ongoing) {
     if (!game.extractor.active) return 'nova.game.fault.idle'
-    return game.extractor.shed ? 'nova.game.fault.shed' : 'nova.game.fault.battery'
+    if (game.extractor.shed) return 'nova.game.fault.shed'
+    return game.energy.lighting ? 'nova.game.fault.battery' : 'nova.game.fault.lighting'
   }
   if (!game.extractor.active) return 'nova.game.relay.ready'
   return game.extractor.full ? 'nova.game.extractor.full' : 'nova.game.extractor.running'
