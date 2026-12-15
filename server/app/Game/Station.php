@@ -109,7 +109,9 @@ final class Station
         //    Les périodes de veille déjà ENREGISTRÉES sont celles qui comptent (la veille du moment est constatée plus bas).
         //    Borne basse : la plus ancienne des deux fenêtres qui en ont besoin (recharge de la batterie depuis $batAt, et fenêtre
         //    d'extraction depuis $last, qui peut remonter avant la fin d'une panne déjà terminée).
-        $pauses = $active ? self::pauses($userId, $last !== null ? min($batAt, $last) : $batAt) : [];
+        //    DEC-098 : le rejeu d'une panne part de son DÉBUT. Si une panne recouvre cette borne (fenêtre d'extraction ouverte en
+        //    pleine panne, panne déjà terminée), la borne descend à son début, sinon une veille fermée pendant la panne serait ignorée.
+        $pauses = $active ? self::pauses($userId, self::pausesFrom($userId, $last !== null ? min($batAt, $last) : $batAt)) : [];
         $fault = self::settleEnergy($userId, $now, $active, $battery, $batAt, $pauses);
 
         // 3. Extraction due depuis la dernière inscription : secondes ALIMENTÉES seulement
@@ -247,6 +249,20 @@ final class Station
             $out[] = [(int) $r['a'], $r['b'] === null ? null : (int) $r['b']];
         }
         return $out;
+    }
+
+    /**
+     * Borne basse de lecture des veilles (DEC-098) : $from, abaissée au début de la plus ancienne panne activée de ce joueur qui se
+     * termine après $from (son rejeu part de son début). Sans panne qui recouvre $from : $from inchangé.
+     */
+    private static function pausesFrom(int $userId, int $from): int
+    {
+        $ff = Db::val(
+            "SELECT MIN(UNIX_TIMESTAMP(fault_from)) FROM station_faults
+             WHERE user_id = ? AND status IN ('approved', 'done') AND fault_from IS NOT NULL AND fault_until > FROM_UNIXTIME(?)",
+            [$userId, $from]
+        );
+        return $ff === null ? $from : min($from, (int) $ff);
     }
 
     /**
