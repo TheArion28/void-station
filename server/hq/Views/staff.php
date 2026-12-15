@@ -12,6 +12,9 @@ use Hq\Labels;
 /** @var bool $canRequest */
 /** @var bool $canApprove */
 /** @var bool $canDisable */
+/** @var list<array> $resets */
+/** @var bool $canResetRequest */
+/** @var bool $canResetApprove */
 ?>
 <h1>Personnel</h1>
 
@@ -37,6 +40,9 @@ use Hq\Labels;
         <td>
 <?php if ($canRequest && $s['can_role']): ?>
           <a href="/personnel/<?= e((string) $s['id']) ?>/grade">Changer le grade</a>
+<?php endif; ?>
+<?php if ($canResetRequest && $s['can_reset']): ?>
+          <a href="/personnel/<?= e((string) $s['id']) ?>/reinitialiser">Réinitialiser</a>
 <?php endif; ?>
 <?php if ($canDisable && $s['can_disable']): ?>
           <a href="/personnel/<?= e((string) $s['id']) ?>/desactiver">Désactiver</a>
@@ -82,6 +88,40 @@ use Hq\Labels;
   </table>
 <?php endif; ?>
   <p class="small">Une demande doit être approuvée par un autre compte que celui qui l’a déposée.</p>
+</section>
+
+<section class="card" aria-labelledby="s4">
+  <h2 id="s4">Réinitialisations en attente</h2>
+<?php if ($resets === []): ?>
+  <p>Aucune réinitialisation en attente.</p>
+<?php else: ?>
+  <table>
+    <thead><tr><th scope="col">Compte</th><th scope="col">Motif</th><th scope="col">Demandé par</th><th scope="col">Expire (UTC)</th><th scope="col">Actions</th></tr></thead>
+    <tbody>
+<?php foreach ($resets as $x): ?>
+      <tr>
+        <td><?= e($x['target_name']) ?></td>
+        <td class="small"><?= e($x['reason']) ?></td>
+        <td><?= e($x['requested_by_name']) ?></td>
+        <td><?= e(substr((string) $x['expires_at'], 0, 16)) ?></td>
+        <td>
+<?php if ($x['mine'] && $canResetRequest): ?>
+          <form method="post" action="/personnel/reinitialisation/<?= e((string) $x['id']) ?>/retirer" class="inline">
+            <input type="hidden" name="_csrf" value="<?= e(Csrf::token()) ?>">
+            <button type="submit" class="btn small">Retirer ma demande</button>
+          </form>
+<?php elseif (!$x['mine'] && $canResetApprove): ?>
+          <a href="/personnel/reinitialisation/<?= e((string) $x['id']) ?>/decision">Examiner</a>
+<?php else: ?>
+          <span class="muted">—</span>
+<?php endif; ?>
+        </td>
+      </tr>
+<?php endforeach; ?>
+    </tbody>
+  </table>
+<?php endif; ?>
+  <p class="small">Une réinitialisation doit être approuvée par un autre compte que celui qui l’a demandée. Le fondateur ne peut pas être réinitialisé ici.</p>
 </section>
 
 <section class="card" aria-labelledby="s3">

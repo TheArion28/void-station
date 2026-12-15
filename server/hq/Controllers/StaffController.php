@@ -11,6 +11,7 @@ use Hq\Security\Audit;
 use Hq\Security\HqException;
 use Hq\Security\Invitations;
 use Hq\Security\Rbac;
+use Hq\Security\Resets;
 use Hq\Security\RoleChanges;
 use Hq\Security\StaffAdmin;
 use Hq\Security\StaffAuth;
@@ -65,6 +66,7 @@ final class StaffController
         foreach ($staff as &$s) {
             $s['can_disable'] = $s['status'] !== 'disabled' && (int) $s['id'] !== (int) $me['id'] && $weight > (int) $s['role_weight'];
             $s['can_role'] = $s['status'] === 'active' && (int) $s['id'] !== (int) $me['id'] && $weight > (int) $s['role_weight'];
+            $s['can_reset'] = $s['can_disable'];
         }
         unset($s);
 
@@ -85,12 +87,24 @@ final class StaffController
             $q['mine'] = (int) $q['requested_by'] === (int) $me['id'];
         }
         unset($q);
+        $resets = Db::all(
+            "SELECT x.id, x.reason, x.expires_at, x.requested_by, t.username AS target_name, u.username AS requested_by_name
+             FROM hq_resets x JOIN hq_staff t ON t.id = x.target_id JOIN hq_staff u ON u.id = x.requested_by
+             WHERE x.status = 'pending' AND x.expires_at > UTC_TIMESTAMP() ORDER BY x.id DESC"
+        );
+        foreach ($resets as &$x) {
+            $x['mine'] = (int) $x['requested_by'] === (int) $me['id'];
+        }
+        unset($x);
 
         return View::render('staff', [
             'staff' => $me,
             'list' => $staff,
             'invitations' => $invitations,
             'requests' => $requests,
+            'resets' => $resets,
+            'canResetRequest' => Rbac::can('hq.staff.reset.request'),
+            'canResetApprove' => Rbac::can('hq.staff.reset.approve'),
             'canInvite' => Rbac::can('hq.staff.invite'),
             'canRequest' => Rbac::can('hq.staff.role.request'),
             'canApprove' => Rbac::can('hq.staff.role.approve'),
@@ -269,6 +283,105 @@ final class StaffController
             self::fail('staff.role.cancel', $ex, 'change_request', (string) (int) $id);
         }
         redirect('/personnel');
+    }
+
+    // --- Réinitialisation d'un membre (classe C, DEC-056)
+
+    public function resetForm(string $id = ''): string
+    {
+        $me = self::actor();
+        $target = StaffRepo::find((int) $id);
+        if ($target === null || (int) $target['id'] === (int) $me['id'] || $target['status'] === 'disabled' || (int) $target['role_weight'] >= (int) $me['role_weight']) {
+            Flash::set(Labels::error('target_invalid'));
+            redirect('/personnel');
+        }
+        return View::render('reset_form', ['staff' => $me, 'target' => $target, 'error' => null, 'reason' => '']);
+    }
+
+    public function resetRequest(string $id = ''): string
+    {
+        $me = self::actor();
+        $target = StaffRepo::find((int) $id);
+        if ($target === null) {
+            Flash::set(Labels::error('target_invalid'));
+            redirect('/personnel');
+        }
+        $reason = self::str('reason');
+        try {
+            StepUp::confirm(self::str('password'), self::str('code'));
+            Resets::request($me, (int) $id, $reason);
+        } catch (HqException $ex) {
+            Audit::record('staff.reset.request', 'denied', self::ctx() + [
+                'target_type' => 'staff', 'target_id' => (string) (int) $id, 'details' => ['reason' => $ex->errorCode],
+            ], false);
+            return View::render('reset_form', [
+                'staff' => $me, 'target' => $target, 'error' => Labels::error($ex->errorCode), 'reason' => $reason,
+            ], in_array($ex->errorCode, ['stepup_failed', 'stepup_locked'], true) ? 403 : 422);
+        }
+        Flash::set('Demande de réinitialisation déposée. Un autre compte autorisé doit l’approuver (valable 24 heures).');
+        redirect('/personnel');
+    }
+
+    public function resetDecisionForm(string $id = ''): string
+    {
+        $me = self::actor();
+        $x = self::pendingReset((int) $id);
+        if ($x === null || (int) $x['requested_by'] === (int) $me['id']) {
+            Flash::set(Labels::error('request_invalid'));
+            redirect('/personnel');
+        }
+        return View::render('reset_decision', ['staff' => $me, 'x' => $x, 'error' => null]);
+    }
+
+    public function resetDecide(string $id = ''): string
+    {
+        $me = self::actor();
+        $x = self::pendingReset((int) $id);
+        if ($x === null) {
+            Flash::set(Labels::error('request_invalid'));
+            redirect('/personnel');
+        }
+        $decision = self::str('decision') === 'reject' ? 'reject' : 'approve';
+        try {
+            StepUp::confirm(self::str('password'), self::str('code'));
+            $code = Resets::decide($me, (int) $id, $decision);
+        } catch (HqException $ex) {
+            if (in_array($ex->errorCode, ['stepup_failed', 'stepup_locked'], true)) {
+                return View::render('reset_decision', ['staff' => $me, 'x' => $x, 'error' => Labels::error($ex->errorCode)], 403);
+            }
+            self::fail('staff.reset.' . $decision, $ex, 'staff', (string) $x['target_id']);
+        }
+        if ($code === null) {
+            Flash::set('Demande de réinitialisation refusée.');
+            redirect('/personnel');
+        }
+        return View::render('reset_created', [
+            'staff' => $me, 'username' => (string) $x['target_name'],
+            'code' => \Hq\Security\StaffRules::groupCode($code), 'hours' => (int) (Resets::CODE_TTL / 3600),
+        ]);
+    }
+
+    public function resetCancel(string $id = ''): void
+    {
+        try {
+            Resets::cancel(self::actor(), (int) $id);
+            Flash::set('Demande de réinitialisation retirée.');
+        } catch (HqException $ex) {
+            self::fail('staff.reset.cancel', $ex, 'reset_request', (string) (int) $id);
+        }
+        redirect('/personnel');
+    }
+
+    private static function pendingReset(int $id): ?array
+    {
+        return Db::one(
+            "SELECT x.id, x.target_id, x.reason, x.requested_by, x.expires_at, t.username AS target_name, r.name AS role_name,
+                    u.username AS requested_by_name
+             FROM hq_resets x
+             JOIN hq_staff t ON t.id = x.target_id JOIN hq_roles r ON r.id = t.role_id JOIN hq_staff u ON u.id = x.requested_by
+             WHERE x.id = ? AND x.status = 'pending' AND x.expires_at > UTC_TIMESTAMP()",
+            [$id]
+        );
     }
 
     private static function pendingRequest(int $id): ?array

@@ -81,8 +81,8 @@ IDA=$(mkstaff zz_test_a admin "$PWA")
 IDB=$(mkstaff zz_test_b moderator "$PWB")
 IDM=$(mkstaff zz_test_m auditor "$PWM")
 check "comptes de test crees (fondateur, administrateur, moderateur, auditeur)" oui "$(yn test -n "$IDF" -a -n "$IDA" -a -n "$IDB" -a -n "$IDM")"
-check "grades et permissions ajoutes par la migration 008" "5/5" "$(sql "SELECT COUNT(*) FROM hq_permissions WHERE slug LIKE 'hq.staff.%'")/$(sql "SELECT COUNT(*) FROM hq_role_permissions rp JOIN hq_roles r ON r.id=rp.role_id JOIN hq_permissions p ON p.id=rp.permission_id WHERE r.slug='founder' AND p.slug LIKE 'hq.staff.%'")"
-check "administrateur : 5 permissions de gestion, sans le journal" "5/0" "$(sql "SELECT COUNT(*) FROM hq_role_permissions rp JOIN hq_roles r ON r.id=rp.role_id JOIN hq_permissions p ON p.id=rp.permission_id WHERE r.slug='admin' AND p.slug LIKE 'hq.staff.%'")/$(sql "SELECT COUNT(*) FROM hq_role_permissions rp JOIN hq_roles r ON r.id=rp.role_id JOIN hq_permissions p ON p.id=rp.permission_id WHERE r.slug='admin' AND p.slug LIKE 'hq.audit.%'")"
+check "permissions hq.staff.* : 5 (migration 008) + 2 (migration 012)" "7/7" "$(sql "SELECT COUNT(*) FROM hq_permissions WHERE slug LIKE 'hq.staff.%'")/$(sql "SELECT COUNT(*) FROM hq_role_permissions rp JOIN hq_roles r ON r.id=rp.role_id JOIN hq_permissions p ON p.id=rp.permission_id WHERE r.slug='founder' AND p.slug LIKE 'hq.staff.%'")"
+check "administrateur : 7 permissions de gestion, sans le journal" "7/0" "$(sql "SELECT COUNT(*) FROM hq_role_permissions rp JOIN hq_roles r ON r.id=rp.role_id JOIN hq_permissions p ON p.id=rp.permission_id WHERE r.slug='admin' AND p.slug LIKE 'hq.staff.%'")/$(sql "SELECT COUNT(*) FROM hq_role_permissions rp JOIN hq_roles r ON r.id=rp.role_id JOIN hq_permissions p ON p.id=rp.permission_id WHERE r.slug='admin' AND p.slug LIKE 'hq.audit.%'")"
 
 # --- Routes a parametre : on verifie d'abord que le routeur les comprend (sinon tout le reste est sans objet)
 tlogin zz_test_f "$PWF"; CF=$CK

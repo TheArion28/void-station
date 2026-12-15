@@ -32,6 +32,8 @@ final class Labels
         'hq.economy.view' => 'Consulter les joueurs, leur registre de métal et les ajustements',
         'hq.economy.adjust.request' => 'Demander un ajustement de métal (ressaisie, puis approbation par un autre compte)',
         'hq.economy.adjust.approve' => 'Approuver ou refuser un ajustement de métal demandé par un autre compte',
+        'hq.staff.reset.request' => 'Demander la réinitialisation d’un membre (ressaisie, puis approbation par un autre compte)',
+        'hq.staff.reset.approve' => 'Approuver ou refuser une réinitialisation demandée par un autre compte',
         'hq.station.fault.view' => 'Consulter les pannes de réacteur',
         'hq.station.fault.request' => 'Demander une panne de réacteur (ressaisie, puis approbation par un autre compte)',
         'hq.station.fault.approve' => 'Approuver ou refuser une panne de réacteur demandée par un autre compte',
@@ -89,6 +91,8 @@ final class Labels
         'adjust_open' => 'Un ajustement est déjà en cours pour ce joueur : attendez qu’il soit traité.',
         'busy' => 'Une autre opération est en cours pour ce joueur. Réessayez dans un instant.',
         'duration_invalid' => 'Durée invalide : un multiple de 10 minutes, de 10 à 180.',
+        'reset_pending' => 'Une réinitialisation est déjà en attente pour ce compte.',
+        'reset_invalid' => 'Réinitialisation invalide, expirée ou déjà utilisée.',
         'fault_open' => 'Une panne est déjà en cours ou demandée pour ce joueur : attendez qu’elle soit terminée.',
     ];
 

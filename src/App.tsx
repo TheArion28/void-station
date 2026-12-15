@@ -14,6 +14,7 @@ import { canUseWebGL } from './utils/webgl'
 import { t } from './i18n/t'
 import { blip, setAmbienceStation } from './audio/ambience'
 import { useGame } from './state/useGame'
+import { useFaultSignal } from './state/useFaultSignal'
 import './ui/game.css'
 import './ui/layout.css'
 
@@ -28,6 +29,8 @@ function Game() {
   const [selected, setSelected] = useState<string | null>(null)
   const [fading, setFading] = useState(false)
   const game = useGame()
+  // DEC-085 : son et titre de l'onglet suivent la station du joueur, même pendant l'aperçu de la station de guilde
+  useFaultSignal(game.phase === 'ready' ? game.state : null)
 
   // Station du joueur (OUTPOST) : valeurs réelles ; station de guilde : aperçu
   const real = station === 'outpost' ? game.state : null

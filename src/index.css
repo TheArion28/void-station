@@ -159,3 +159,19 @@ html, body, #root {
   font: 14px system-ui, sans-serif;
   letter-spacing: 0.1em;
 }
+/* DEC-085 : signal de panne. Pulsation limitée à 3 cycles, bandeau orange dans N.O.V.A. */
+.hud-fault .hud-value { animation: fault-pulse 0.6s ease-in-out 3; }
+@keyframes fault-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; text-shadow: 0 0 8px #ffb347; } }
+.nova.fault { border-color: rgba(255, 179, 71, 0.8); box-shadow: 0 0 12px rgba(255, 179, 71, 0.3); }
+.nova-alert {
+  margin: -2px 0 6px;
+  padding: 3px 8px;
+  border-radius: 4px;
+  background: rgba(255, 179, 71, 0.18);
+  color: #ffb347;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hud-fault .hud-value { animation: none; }
+}

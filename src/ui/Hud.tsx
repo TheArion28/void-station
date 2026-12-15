@@ -19,9 +19,9 @@ function Gauge({ label, pct, text, tone = 'ok' }: GaugeProps) {
   )
 }
 
-function Item({ label, value, tone = 'ok' }: { label: string; value: string; tone?: Tone }) {
+function Item({ label, value, tone = 'ok', pulse = false }: { label: string; value: string; tone?: Tone; pulse?: boolean }) {
   return (
-    <div className="hud-item">
+    <div className={pulse ? 'hud-item hud-fault' : 'hud-item'}>
       <span className="hud-label">{label}</span>
       <span className={tone === 'warn' ? 'hud-value warn' : 'hud-value ok'}>{value}</span>
     </div>
@@ -68,7 +68,8 @@ export default function Hud({ station, game }: { station: StationId; game: Stati
           <Item label={t('hud.lighting')} value={t(energy.lighting ? 'state.active' : 'state.shed')} tone={energy.lighting ? 'ok' : 'warn'} />
           <Item label={t('hud.relay')} value={t(RELAY[relay.state])} />
           <Item label={t('hud.extractor')} value={t(extractorText)} tone={extractor.shed ? 'warn' : 'ok'} />
-          {fault && <Item label={t('hud.fault')} value={t('state.ongoing')} tone="warn" />}
+          {/* DEC-085 : l'indicateur pulse 3 fois à son apparition, puis reste orange (aucune animation si mouvement réduit) */}
+          {fault && <Item label={t('hud.fault')} value={t('state.ongoing')} tone="warn" pulse />}
         </div>
       </header>
     )

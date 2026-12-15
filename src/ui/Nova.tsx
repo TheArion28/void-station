@@ -38,9 +38,11 @@ export default function Nova({ station, selected, game }: Props) {
   const base: StringId = game ? gameMessage(game) : idle
   const focused: StringId | undefined = selected ? (game ? gameFocus(selected, game) : FOCUS[selected]) : undefined
   const messageId: StringId = focused ?? base
+  const fault = game?.energy.fault.ongoing === true
 
   return (
-    <aside className="nova" aria-live="polite">
+    <aside className={fault ? 'nova fault' : 'nova'} aria-live="polite">
+      {fault && <div className="nova-alert">{t('fault.banner')}</div>}
       <div className="nova-head">
         <span className="nova-dot" aria-hidden="true" />
         <strong>{t('nova.name')}</strong>

@@ -7,6 +7,7 @@ use Hq\Controllers\DashboardController;
 use Hq\Controllers\EconomyController;
 use Hq\Controllers\FaultController;
 use Hq\Controllers\InvitationController;
+use Hq\Controllers\ResetController;
 use Hq\Controllers\StaffController;
 
 // Connexion et enrôlement du 2FA. Les POST exigent un jeton CSRF (vérifié par le Router avant les middlewares).
@@ -21,6 +22,12 @@ Router::get('/invitation', [InvitationController::class, 'codeForm'], ['throttle
 Router::post('/invitation', [InvitationController::class, 'code'], ['throttle:invite,15,900', 'session']);
 Router::get('/invitation/mot-de-passe', [InvitationController::class, 'passwordForm'], ['throttle:page,60,60', 'session']);
 Router::post('/invitation/mot-de-passe', [InvitationController::class, 'password'], ['throttle:invite,15,900', 'session']);
+
+// Fin d'une réinitialisation (DEC-056) : page publique, le code se saisit. Ensuite : nouveau mot de passe, puis 2FA.
+Router::get('/reinitialisation', [ResetController::class, 'codeForm'], ['throttle:page,60,60', 'session']);
+Router::post('/reinitialisation', [ResetController::class, 'code'], ['throttle:reset,15,900', 'session']);
+Router::get('/reinitialisation/mot-de-passe', [ResetController::class, 'passwordForm'], ['throttle:page,60,60', 'session']);
+Router::post('/reinitialisation/mot-de-passe', [ResetController::class, 'password'], ['throttle:reset,15,900', 'session']);
 
 // Pages protégées : session valide, compte actif, puis permission (refus par défaut).
 Router::get('/', [DashboardController::class, 'home'], ['staff', 'perm:hq.dashboard.view']);
@@ -39,6 +46,12 @@ Router::post('/personnel/{id}/grade', [StaffController::class, 'roleRequest'], [
 Router::post('/personnel/demande/{id}/retirer', [StaffController::class, 'roleCancel'], ['staff', 'perm:hq.staff.role.request']);
 Router::get('/personnel/demande/{id}/decision', [StaffController::class, 'decisionForm'], ['staff', 'perm:hq.staff.role.approve']);
 Router::post('/personnel/demande/{id}/decision', [StaffController::class, 'decide'], ['staff', 'perm:hq.staff.role.approve']);
+// Réinitialisation d'un membre (DEC-056, classe C) : demande, puis approbation par un autre compte.
+Router::get('/personnel/{id}/reinitialiser', [StaffController::class, 'resetForm'], ['staff', 'perm:hq.staff.reset.request']);
+Router::post('/personnel/{id}/reinitialiser', [StaffController::class, 'resetRequest'], ['staff', 'perm:hq.staff.reset.request']);
+Router::post('/personnel/reinitialisation/{id}/retirer', [StaffController::class, 'resetCancel'], ['staff', 'perm:hq.staff.reset.request']);
+Router::get('/personnel/reinitialisation/{id}/decision', [StaffController::class, 'resetDecisionForm'], ['staff', 'perm:hq.staff.reset.approve']);
+Router::post('/personnel/reinitialisation/{id}/decision', [StaffController::class, 'resetDecide'], ['staff', 'perm:hq.staff.reset.approve']);
 
 // Économie (11A). Le HQ demande, un autre compte approuve, le JEU applique : le HQ ne touche jamais au registre.
 Router::get('/economie', [EconomyController::class, 'index'], ['staff', 'perm:hq.economy.view']);

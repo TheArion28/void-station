@@ -199,12 +199,13 @@ final class StaffAuth
     {
         $codes = [];
         Db::tx(function () use ($staff, $secret, $step, &$codes): void {
-            Db::insert('hq_mfa_totp', [
-                'staff_id' => $staff['id'],
-                'secret_enc' => Secretbox::encrypt($secret),
-                'last_step' => $step,
-                'confirmed_at' => gmdate('Y-m-d H:i:s'),
-            ]);
+            // Après une réinitialisation (DEC-056), l'ancienne ligne existe encore, invalidée (confirmed_at NULL) :
+            // elle est remplacée sur place. Aucun DELETE n'est nécessaire (le HQ n'en a pas le droit).
+            Db::exec(
+                'INSERT INTO hq_mfa_totp (staff_id, secret_enc, last_step, confirmed_at) VALUES (?, ?, ?, UTC_TIMESTAMP())
+                 ON DUPLICATE KEY UPDATE secret_enc = VALUES(secret_enc), last_step = VALUES(last_step), confirmed_at = VALUES(confirmed_at)',
+                [$staff['id'], Secretbox::encrypt($secret), $step]
+            );
             for ($i = 0; $i < 10; $i++) {
                 $raw = HqTotp::b32encode(random_bytes(10));
                 $codes[] = $raw;

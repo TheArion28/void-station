@@ -74,3 +74,27 @@ export function blip(): void {
   o.start()
   o.stop(now + 0.16)
 }
+
+/**
+ * Signal de panne (DEC-085) : deux notes courtes et descendantes, uniquement si le son est activé par le joueur.
+ * `fault` : début de la panne. `shed` : la batterie est vide et l'extracteur est délesté (notes plus graves).
+ */
+export function alarm(kind: 'fault' | 'shed'): void {
+  if (!enabled || !ctx) return
+  const c = ctx
+  const notes = kind === 'fault' ? [660, 440] : [440, 294]
+  notes.forEach((f, i) => {
+    const at = c.currentTime + i * 0.2
+    const o = c.createOscillator()
+    const g = c.createGain()
+    o.type = 'square'
+    o.frequency.value = f
+    g.gain.setValueAtTime(0.0001, at)
+    g.gain.exponentialRampToValueAtTime(0.05, at + 0.01)
+    g.gain.exponentialRampToValueAtTime(0.0001, at + 0.17)
+    o.connect(g)
+    g.connect(c.destination)
+    o.start(at)
+    o.stop(at + 0.18)
+  })
+}

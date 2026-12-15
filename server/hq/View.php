@@ -31,6 +31,11 @@ final class View
         'faults' => 'Pannes de réacteur',
         'fault_form' => 'Panne de réacteur',
         'fault_decision' => 'Décision sur une panne',
+        'reset_form' => 'Réinitialiser un membre',
+        'reset_decision' => 'Décision sur une réinitialisation',
+        'reset_created' => 'Réinitialisation approuvée',
+        'reset_code' => 'Réinitialisation',
+        'reset_password' => 'Nouveau mot de passe',
     ];
 
     public static function render(string $template, array $vars = [], int $status = 200): string

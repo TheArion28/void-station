@@ -75,6 +75,9 @@ export const frGame = {
   'state.degraded': 'Dégradé',
   'state.ongoing': 'En cours',
   'hud.fault': 'Panne',
+  'fault.banner': 'Alerte : panne de réacteur',
+  'fault.title': '⚠ Panne – VOID STATION',
+  'app.title': 'VOID STATION',
 
   'nova.game.relay.broken': 'Commandant, le relais de commandement est hors service. Réparez-le pour libérer l’extracteur.',
   'nova.game.relay.repairing': 'Réparation du relais en cours. Patience, Commandant.',

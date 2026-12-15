@@ -58,12 +58,14 @@ post_login() { # identifiant mot_de_passe code
   req POST /connexion "$C0" "_csrf=$CS" "identifier=$1" "password=$2" "code=$3"
   C1=$(cookie_of)
 }
-audit_n() { sql "SELECT COUNT(*) FROM hq_audit_log WHERE action='$1' AND $2"; }
+# 0.1b-7 : compte limite aux entrees creees par CE lancement (le journal garde celles des lancements precedents)
+audit_n() { sql "SELECT COUNT(*) FROM hq_audit_log WHERE seq > $SBASE AND action='$1' AND $2"; }
 # Connexion avec un code TOTP valide. Le dernier pas utilise est remis a zero (operation de test) : deux connexions
 # dans la meme fenetre de 30 s seraient sinon refusees comme un rejeu, ce qui est justement le comportement teste ailleurs.
 tlogin() { sql "UPDATE hq_mfa_totp SET last_step = 0 WHERE staff_id = (SELECT id FROM hq_staff WHERE username='$1')"; reset_limits; post_login "$1" "$2" "$($HELP code "$1" 0)"; }
 
 echo "=== Etape 10A : HQ ($(hostname))"
+SBASE=$(sql "SELECT seq FROM hq_audit_head WHERE id=1")
 
 # --- Pages anonymes et en-tetes
 req GET / ""
@@ -146,7 +148,9 @@ check "enrolement : nouvel identifiant de session apres validation" oui "$(yn te
 req GET / "$CA"
 check "apres enrolement : tableau de bord accessible" "200/oui" "$CODE/$(yn has 'zz_test_a')"
 check "tableau de bord : jeu et securite affiches" oui "$(yn has 'Mes permissions')"
-check "tableau de bord : permissions du fondateur (3)" 3 "$(grep -c '<code>hq\.' $BODY)"
+# 0.1b-7 : le nombre suit les migrations (3 en 007, davantage ensuite) : on compare a la base
+FPERMS=$(sql "SELECT COUNT(*) FROM hq_role_permissions rp JOIN hq_roles r ON r.id=rp.role_id WHERE r.slug='founder'")
+check "tableau de bord : toutes les permissions du fondateur ($FPERMS)" "$FPERMS" "$(grep -c '<code>hq\.' $BODY)"
 req GET /journal "$CA"
 check "journal : accessible au fondateur" 200 "$CODE"
 req GET /journal/verification "$CA"
