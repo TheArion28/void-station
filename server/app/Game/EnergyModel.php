@@ -7,9 +7,9 @@ namespace App\Game;
  * Modèle d'énergie de la station (Alpha 0.1b) : scénario de référence de la V1.5 et de la feuille d'économie.
  * Module PUR : aucune base de données, aucune horloge. Il rend l'état de la station à un instant donné.
  *
- * L'état est une FONCTION PURE de l'historique (batterie au début de la panne, début, fin, instant, extracteur voulu) :
- * aucun état intermédiaire n'est persisté, donc le résultat ne dépend pas des moments où l'on a lu la station.
- * On rejoue les pas ENTIERS écoulés depuis le début de la panne (18 au plus).
+ * L'état est une FONCTION PURE de l'historique (batterie au début de la panne, début, fin, instant, extracteur lancé,
+ * périodes de pause) : aucun état intermédiaire n'est persisté, donc le résultat ne dépend pas des moments où l'on a lu la
+ * station. On rejoue les pas ENTIERS écoulés depuis le début de la panne (18 au plus).
  *
  * Le temps est découpé en PAS de 10 minutes alignés sur le début de la panne ; la décision est CONSTANTE sur un pas.
  * (Un modèle continu oscillerait à chaque seconde autour de la batterie vide et donnerait un résultat différent selon la cadence
@@ -21,6 +21,10 @@ namespace App\Game;
  *   - L'éclairage est délesté en premier ; l'extracteur ne l'est que lorsque la batterie ne suffit plus.
  *   - La batterie se recharge avec l'excédent, jusqu'à 10 UP et dans la limite de sa capacité.
  *   - Pas de rattrapage : l'extracteur ne produit que pendant les pas où il est alimenté.
+ *   - PAUSE (DEC-087) : un extracteur lancé dont le stock est plein est EN VEILLE et ne consomme rien (comme un extracteur arrêté).
+ *     Les périodes de pause sont ENREGISTRÉES (table station_pauses) et passées au modèle : l'historique reste ainsi une donnée,
+ *     et le calcul reste déterministe. Sur un pas de panne, la pause compte si elle est en cours au DÉBUT du pas ;
+ *     hors panne, à chaque minute entière.
  */
 final class EnergyModel
 {
@@ -57,7 +61,27 @@ final class EnergyModel
     }
 
     /**
-     * Un pas de 10 minutes. $battery en UP.minute au début du pas ; $wanted : l'extracteur a été lancé par le joueur.
+     * Le stock est-il plein à l'instant $t ? $pauses : intervalles [début, fin[ en secondes UNIX (fin null : pause en cours).
+     * @param list<array{0:int,1:int|null}> $pauses
+     */
+    public static function inPause(array $pauses, int $t): bool
+    {
+        foreach ($pauses as [$a, $b]) {
+            if ($t >= $a && ($b === null || $t < $b)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** L'extracteur consomme-t-il à l'instant $t ? Lancé ET pas en pause. */
+    public static function consuming(bool $active, array $pauses, int $t): bool
+    {
+        return $active && !self::inPause($pauses, $t);
+    }
+
+    /**
+     * Un pas de 10 minutes. $battery en UP.minute au début du pas ; $wanted : l'extracteur consomme.
      * @return array{battery:int, extractor:bool, lighting:bool, demand:int}
      */
     public static function step(int $battery, int $production, bool $wanted): array
@@ -88,66 +112,86 @@ final class EnergyModel
         return max(0, min(self::REACTOR_NOMINAL - $w, self::BATTERY_MAX_CHARGE));
     }
 
-    /**
-     * État à l'instant $now d'une station dont la panne court de $faultFrom à $faultUntil (secondes UNIX).
-     * @param int $startBattery batterie (UP.minute) au début de la panne
-     * @return array{battery:int, degraded:bool, extractor:bool, lighting:bool, demand:int, outageTicks:list<int>}
-     *   outageTicks : débuts (secondes UNIX) des pas ENTIERS écoulés où l'extracteur voulu était délesté
-     */
-    public static function replay(int $startBattery, int $faultFrom, int $faultUntil, int $now, bool $wanted): array
-    {
-        $battery = max(0, min(self::BATTERY_CAPACITY, $startBattery));
-        $t = $faultFrom;
-        $outages = [];
-
-        // Pas entiers de panne écoulés
-        while ($t + self::TICK <= min($now, $faultUntil)) {
-            $r = self::step($battery, self::REACTOR_DEGRADED, $wanted);
-            if ($wanted && !$r['extractor']) {
-                $outages[] = $t;
-            }
-            $battery = $r['battery'];
-            $t += self::TICK;
-        }
-
-        $degraded = $now >= $faultFrom && $now < $faultUntil;
-        if ($degraded) {
-            // Pas en cours (incomplet) : l'état affiché est celui que ce pas appliquera
-            $r = self::step($battery, self::REACTOR_DEGRADED, $wanted);
-            return ['battery' => $battery, 'degraded' => true, 'extractor' => $r['extractor'], 'lighting' => $r['lighting'], 'demand' => $r['demand'], 'outageTicks' => $outages];
-        }
-
-        // Réparation : la batterie se recharge en production nominale depuis la fin de la panne (minutes entières)
-        if ($now > $faultUntil) {
-            $battery = min(self::BATTERY_CAPACITY, $battery + intdiv($now - $faultUntil, 60) * self::rechargePerMinute($wanted));
-        }
-        $r = self::step($battery, self::REACTOR_NOMINAL, $wanted);
-        return ['battery' => $battery, 'degraded' => false, 'extractor' => $r['extractor'], 'lighting' => $r['lighting'], 'demand' => $r['demand'], 'outageTicks' => $outages];
-    }
-
-    /** Batterie après $minutes minutes ENTIÈRES hors panne, l'extracteur voulu étant constant sur la période. */
+    /** Batterie après $minutes minutes ENTIÈRES hors panne, l'extracteur voulu étant constant sur la période (sans pause). */
     public static function nominalBattery(int $battery, int $minutes, bool $wanted): int
     {
         return max(0, min(self::BATTERY_CAPACITY, $battery + max(0, $minutes) * self::rechargePerMinute($wanted)));
     }
 
     /**
-     * Intervalles [début, fin[ (secondes UNIX) où l'extracteur voulu était DÉLESTÉ, d'une panne, jusqu'à l'instant $now.
-     * Inclut le pas en cours (incomplet), limité à $now. Fusionnés et triés.
+     * Batterie après les minutes ENTIÈRES de $from à $to hors panne, en tenant compte des pauses : chaque minute se recharge
+     * selon que l'extracteur consomme à son début. La boucle s'arrête dès que la batterie est pleine (au plus 900 tours).
+     * Sans pause, le résultat est identique à nominalBattery().
+     */
+    public static function nominalBatteryPaused(int $battery, int $from, int $to, bool $active, array $pauses): int
+    {
+        $b = max(0, min(self::BATTERY_CAPACITY, $battery));
+        $minutes = intdiv(max(0, $to - $from), 60);
+        for ($i = 0; $i < $minutes && $b < self::BATTERY_CAPACITY; $i++) {
+            $b = min(self::BATTERY_CAPACITY, $b + self::rechargePerMinute(self::consuming($active, $pauses, $from + $i * 60)));
+        }
+        return $b;
+    }
+
+    /**
+     * État à l'instant $now d'une station dont la panne court de $faultFrom à $faultUntil (secondes UNIX).
+     * @param int $startBattery batterie (UP.minute) au début de la panne
+     * @param bool $wanted      l'extracteur est lancé (il consomme sauf pendant une pause)
+     * @param list<array{0:int,1:int|null}> $pauses
+     * @return array{battery:int, degraded:bool, consuming:bool, extractor:bool, lighting:bool, demand:int, outageTicks:list<int>}
+     *   outageTicks : débuts (secondes UNIX) des pas ENTIERS écoulés où l'extracteur CONSOMMANT était délesté
+     *   consuming   : l'extracteur consomme à l'instant $now (lancé et pas en pause)
+     */
+    public static function replay(int $startBattery, int $faultFrom, int $faultUntil, int $now, bool $wanted, array $pauses = []): array
+    {
+        $battery = max(0, min(self::BATTERY_CAPACITY, $startBattery));
+        $t = $faultFrom;
+        $outages = [];
+
+        // Pas entiers de panne écoulés : décision prise au début de chaque pas
+        while ($t + self::TICK <= min($now, $faultUntil)) {
+            $w = self::consuming($wanted, $pauses, $t);
+            $r = self::step($battery, self::REACTOR_DEGRADED, $w);
+            if ($w && !$r['extractor']) {
+                $outages[] = $t;
+            }
+            $battery = $r['battery'];
+            $t += self::TICK;
+        }
+
+        $consuming = self::consuming($wanted, $pauses, $now);
+        $degraded = $now >= $faultFrom && $now < $faultUntil;
+        if ($degraded) {
+            // Pas en cours (incomplet) : l'état affiché est celui que ce pas appliquera, avec la pause d'AUJOURD'HUI
+            $r = self::step($battery, self::REACTOR_DEGRADED, $consuming);
+            return ['battery' => $battery, 'degraded' => true, 'consuming' => $consuming, 'extractor' => $r['extractor'], 'lighting' => $r['lighting'], 'demand' => $r['demand'], 'outageTicks' => $outages];
+        }
+
+        // Réparation : la batterie se recharge en production nominale depuis la fin de la panne (minutes entières)
+        if ($now > $faultUntil) {
+            $battery = self::nominalBatteryPaused($battery, $faultUntil, $now, $wanted, $pauses);
+        }
+        $r = self::step($battery, self::REACTOR_NOMINAL, $consuming);
+        return ['battery' => $battery, 'degraded' => false, 'consuming' => $consuming, 'extractor' => $r['extractor'], 'lighting' => $r['lighting'], 'demand' => $r['demand'], 'outageTicks' => $outages];
+    }
+
+    /**
+     * Intervalles [début, fin[ (secondes UNIX) où l'extracteur CONSOMMANT était DÉLESTÉ, d'une panne, jusqu'à l'instant $now.
+     * Inclut le pas en cours (incomplet), limité à $now. Fusionnés et triés. Un extracteur en pause ne consomme pas : jamais délesté.
      * @param int $startBattery batterie (UP.minute) au début de la panne
      * @return list<array{0:int,1:int}>
      */
-    public static function outages(int $startBattery, int $faultFrom, int $faultUntil, int $now, bool $wanted): array
+    public static function outages(int $startBattery, int $faultFrom, int $faultUntil, int $now, bool $wanted, array $pauses = []): array
     {
         if (!$wanted || $now <= $faultFrom) {
             return [];
         }
-        $r = self::replay($startBattery, $faultFrom, $faultUntil, $now, true);
+        $r = self::replay($startBattery, $faultFrom, $faultUntil, $now, true, $pauses);
         $list = [];
         foreach ($r['outageTicks'] as $t) {
             $list[] = [$t, $t + self::TICK];
         }
-        if ($r['degraded'] && !$r['extractor']) {
+        if ($r['degraded'] && $r['consuming'] && !$r['extractor']) {
             $cur = $faultFrom + intdiv($now - $faultFrom, self::TICK) * self::TICK;
             if ($now > $cur) {
                 $list[] = [$cur, $now];
@@ -204,11 +248,11 @@ final class EnergyModel
         return $t + $need;
     }
 
-    /** État sans panne : production nominale, batterie telle quelle. */
+    /** État sans panne : production nominale, batterie telle quelle. $wanted : l'extracteur consomme (lancé et pas en pause). */
     public static function nominal(int $battery, bool $wanted): array
     {
         $b = max(0, min(self::BATTERY_CAPACITY, $battery));
         $r = self::step($b, self::REACTOR_NOMINAL, $wanted);
-        return ['battery' => $b, 'degraded' => false, 'extractor' => $r['extractor'], 'lighting' => $r['lighting'], 'demand' => $r['demand'], 'outageTicks' => []];
+        return ['battery' => $b, 'degraded' => false, 'consuming' => $wanted, 'extractor' => $r['extractor'], 'lighting' => $r['lighting'], 'demand' => $r['demand'], 'outageTicks' => []];
     }
 }

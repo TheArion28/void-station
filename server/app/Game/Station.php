@@ -16,10 +16,14 @@ use Throwable;
  * - L'extraction est « paresseuse » : due par unités entières de 30 s ALIMENTÉES, depuis la dernière inscription.
  *   Les secondes où l'extracteur est délesté par une panne ne comptent pas (pas de rattrapage, feuille d'économie).
  *   Elle n'est INSCRITE au registre que par blocs (Rules::mustBook) ; le métal « en attente » est ajouté à ce que le joueur voit.
- *   Stock plein : l'extracteur est en pause (DEC-013). Retour après 24 h : plafonné.
+ *   Stock plein : l'extracteur est EN VEILLE (DEC-013, DEC-087) : il ne produit rien et ne consomme rien.
  * - Énergie (EnergyModel) : fonction pure de l'historique. Seules sont persistées la batterie au dernier point réglé
- *   (stations.battery / battery_at) et, par panne, la batterie à son début (station_faults.start_battery).
- *   Une panne approuvée par le HQ est ACTIVÉE par le jeu à la première lecture ou au passage du cron, après revérification.
+ *   (stations.battery / battery_at), par panne la batterie à son début (station_faults.start_battery), et les périodes de
+ *   veille de l'extracteur (station_pauses). Une panne approuvée par le HQ est ACTIVÉE par le jeu à la première lecture ou au
+ *   passage du cron, après revérification.
+ * - Veille : une période s'ouvre quand une lecture ou une action constate extracteur lancé ET stock plein, et se ferme quand
+ *   elle constate le contraire. Elle est constatée au moment de la lecture, jamais rétroactive : l'historique enregistré
+ *   reste intangible, donc le calcul reste déterministe.
  * - Chaque inscription utilise la clé « ext:<joueur>:<début de fenêtre> » : un même intervalle n'est jamais payé deux fois.
  */
 final class Station
@@ -53,9 +57,10 @@ final class Station
     }
 
     /**
-     * Inscrit l'extraction en attente d'un joueur au registre et active une panne approuvée. Appelé avant un ajustement du
-     * personnel (un débit ne doit pas être refusé pour « solde insuffisant » alors que le joueur dispose du métal qu'il voit)
-     * et par le cron pour activer les pannes sans attendre que le joueur se connecte.
+     * Inscrit l'extraction en attente d'un joueur au registre, constate la veille et active une panne approuvée. Appelé avant et
+     * après un ajustement du personnel (un débit ne doit pas être refusé pour « solde insuffisant » alors que le joueur dispose du
+     * métal qu'il voit, et la veille doit se refermer dès que le stock n'est plus plein) et par le cron pour activer les pannes
+     * sans attendre que le joueur se connecte.
      */
     public static function settle(int $userId): void
     {
@@ -100,13 +105,17 @@ final class Station
             $relay = 'repaired';
         }
 
-        // 2. Énergie : batterie réglée jusqu'à maintenant, panne terminée repliée, panne approuvée activée
-        $fault = self::settleEnergy($userId, $now, $active, $battery, $batAt);
+        // 2. Énergie : batterie réglée jusqu'à maintenant, panne terminée repliée, panne approuvée activée.
+        //    Les périodes de veille déjà ENREGISTRÉES sont celles qui comptent (la veille du moment est constatée plus bas).
+        //    Borne basse : la plus ancienne des deux fenêtres qui en ont besoin (recharge de la batterie depuis $batAt, et fenêtre
+        //    d'extraction depuis $last, qui peut remonter avant la fin d'une panne déjà terminée).
+        $pauses = $active ? self::pauses($userId, $last !== null ? min($batAt, $last) : $batAt) : [];
+        $fault = self::settleEnergy($userId, $now, $active, $battery, $batAt, $pauses);
 
         // 3. Extraction due depuis la dernière inscription : secondes ALIMENTÉES seulement
         $pending = 0;
         if ($active && $last !== null) {
-            $outs = self::outages($userId, $last, $now);
+            $outs = self::outages($userId, $last, $now, $pauses);
             $units = intdiv(EnergyModel::poweredSeconds($last, $now, $outs), Rules::EXTRACT_SECONDS_PER_UNIT);
             if ($units > 0) {
                 // Lecture simple : le verrou du portefeuille n'est pris que si l'on va écrire
@@ -170,10 +179,17 @@ final class Station
             }
         }
 
-        // 5. État renvoyé au client : métal inscrit + extraction en attente ; énergie et panne
+        // 5. Veille de l'extracteur : constatée APRÈS l'extraction et l'action (le stock et l'état « lancé » sont à jour).
+        //    Ouvre une période si l'extracteur est lancé et le stock plein ; la ferme dans le cas contraire.
+        if ($active) {
+            self::syncPause($userId, (int) Ledger::balance($userId) >= $cap, $now, $pauses);
+        }
+        $paused = $active && EnergyModel::inPause($pauses, $now);
+
+        // 6. État renvoyé au client : métal inscrit + extraction en attente ; énergie, veille et panne
         $e = $fault !== null
-            ? EnergyModel::replay((int) $fault['start_battery'], (int) $fault['ff'], (int) $fault['fu'], $now, $active)
-            : EnergyModel::nominal($battery, $active);
+            ? EnergyModel::replay((int) $fault['start_battery'], (int) $fault['ff'], (int) $fault['fu'], $now, $active, $pauses)
+            : EnergyModel::nominal($battery, $active && !$paused);
         $production = EnergyModel::production($e['degraded']);
         $metal = (int) Ledger::balance($userId) + $pending;
         $out = [
@@ -189,7 +205,9 @@ final class Station
                 'rate_per_min' => Rules::EXTRACT_RATE_PER_MIN,
                 'full' => $active && $metal >= $cap,
                 'pending' => $pending,
-                'shed' => $active && !$e['extractor'],
+                // Délesté : il devrait consommer (lancé, pas en veille) et l'énergie ne suffit plus
+                'shed' => $active && !$paused && !$e['extractor'],
+                'paused' => $paused,
             ],
             'energy' => [
                 'production' => $production,
@@ -215,12 +233,51 @@ final class Station
     }
 
     /**
+     * Périodes de veille d'un joueur qui recouvrent [$from, +∞[ : intervalles [début, fin[ en secondes UNIX, fin null = en cours.
+     * @return list<array{0:int,1:int|null}>
+     */
+    private static function pauses(int $userId, int $from): array
+    {
+        $out = [];
+        foreach (Db::all(
+            'SELECT UNIX_TIMESTAMP(paused_from) AS a, UNIX_TIMESTAMP(paused_until) AS b FROM station_pauses
+             WHERE user_id = ? AND (paused_until IS NULL OR paused_until > FROM_UNIXTIME(?)) ORDER BY paused_from',
+            [$userId, $from]
+        ) as $r) {
+            $out[] = [(int) $r['a'], $r['b'] === null ? null : (int) $r['b']];
+        }
+        return $out;
+    }
+
+    /**
+     * Ouvre ou ferme la période de veille selon que le stock est plein. Met à jour $pauses en mémoire (la période ouverte
+     * commence maintenant ; la période fermée se termine maintenant). La station verrouillée par l'appelant sérialise tout.
+     */
+    private static function syncPause(int $userId, bool $shouldBePaused, int $now, array &$pauses): void
+    {
+        $open = null;
+        foreach ($pauses as $i => $p) {
+            if ($p[1] === null) {
+                $open = $i;
+            }
+        }
+        if ($shouldBePaused && $open === null) {
+            Db::exec('INSERT INTO station_pauses (user_id, paused_from) VALUES (?, FROM_UNIXTIME(?))', [$userId, $now]);
+            $pauses[] = [$now, null];
+        } elseif (!$shouldBePaused && $open !== null) {
+            Db::exec('UPDATE station_pauses SET paused_until = FROM_UNIXTIME(?) WHERE user_id = ? AND paused_until IS NULL', [$now, $userId]);
+            $pauses[$open][1] = $now;
+        }
+    }
+
+    /**
      * Règle la batterie jusqu'à $now et gère le cycle de vie de la panne : repli d'une panne terminée, activation d'une panne
      * approuvée. Met à jour $battery et $batAt (passés par référence). Retourne la panne EN COURS (avec ses instants), ou null.
      * Aucun verrou supplémentaire : la ligne de la station, verrouillée par l'appelant, sérialise tout pour ce joueur.
+     * @param list<array{0:int,1:int|null}> $pauses périodes de veille enregistrées
      * @return array{id:int, ff:int, fu:int, start_battery:int}|null
      */
-    private static function settleEnergy(int $userId, int $now, bool $active, int &$battery, int &$batAt): ?array
+    private static function settleEnergy(int $userId, int $now, bool $active, int &$battery, int &$batAt, array $pauses): ?array
     {
         $rows = Db::all(
             "SELECT id, duration_min, requested_by, decided_by, UNIX_TIMESTAMP(decided_at) AS decided_ts,
@@ -241,7 +298,7 @@ final class Station
         // Panne terminée : la batterie est repliée (recharge nominale incluse) et la panne marquée « terminée »
         if ($current !== null && $now >= (int) $current['fu']) {
             $fu = (int) $current['fu'];
-            $r = EnergyModel::replay((int) $current['start_battery'], (int) $current['ff'], $fu, $now, $active);
+            $r = EnergyModel::replay((int) $current['start_battery'], (int) $current['ff'], $fu, $now, $active, $pauses);
             $battery = $r['battery'];
             $batAt = $fu + intdiv($now - $fu, 60) * 60;
             Db::exec("UPDATE station_faults SET status = 'done' WHERE id = ? AND status = 'approved'", [(int) $current['id']]);
@@ -256,10 +313,10 @@ final class Station
             ];
         }
 
-        // Hors panne : recharge nominale par minutes ENTIÈRES (l'extracteur voulu est constant depuis batAt)
+        // Hors panne : recharge nominale par minutes ENTIÈRES ; chaque minute compte selon que l'extracteur consomme à son début
         $minutes = intdiv(max(0, $now - $batAt), 60);
         if ($minutes > 0) {
-            $battery = EnergyModel::nominalBattery($battery, $minutes, $active);
+            $battery = EnergyModel::nominalBatteryPaused($battery, $batAt, $batAt + $minutes * 60, $active, $pauses);
             $batAt += $minutes * 60;
             Db::exec('UPDATE stations SET battery = ?, battery_at = FROM_UNIXTIME(?) WHERE user_id = ?', [$battery, $batAt, $userId]);
         }
@@ -305,10 +362,11 @@ final class Station
     /**
      * Intervalles délestés (secondes UNIX) qui recouvrent la fenêtre d'extraction [$from, $now[ : ceux des pannes de ce joueur
      * actives ou terminées dont la fin est postérieure à $from. L'extracteur ne peut pas démarrer en pleine panne : il était donc
-     * voulu pendant toute la fenêtre.
+     * lancé pendant toute la fenêtre ; les périodes de veille, elles, n'entraînent aucun délestage.
+     * @param list<array{0:int,1:int|null}> $pauses
      * @return list<array{0:int,1:int}>
      */
-    private static function outages(int $userId, int $from, int $now): array
+    private static function outages(int $userId, int $from, int $now, array $pauses): array
     {
         $rows = Db::all(
             "SELECT UNIX_TIMESTAMP(fault_from) AS ff, UNIX_TIMESTAMP(fault_until) AS fu, start_battery
@@ -320,7 +378,7 @@ final class Station
         );
         $all = [];
         foreach ($rows as $f) {
-            foreach (EnergyModel::outages((int) $f['start_battery'], (int) $f['ff'], (int) $f['fu'], $now, true) as $o) {
+            foreach (EnergyModel::outages((int) $f['start_battery'], (int) $f['ff'], (int) $f['fu'], $now, true, $pauses) as $o) {
                 $all[] = $o;
             }
         }

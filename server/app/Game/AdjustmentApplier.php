@@ -73,18 +73,26 @@ final class AdjustmentApplier
         return null;
     }
 
+    /**
+     * Règle la station du joueur : inscrit son extraction en attente et constate la veille de l'extracteur. Un échec ne bloque
+     * jamais l'ajustement (il est alors évalué sur le solde inscrit) mais est journalisé.
+     */
+    private static function settleStation(int $userId, int $id, string $when): void
+    {
+        try {
+            Station::settle($userId);
+        } catch (Throwable $ex) {
+            Logger::error('adjustment_settle_failed', ['id' => $id, 'when' => $when, 'err' => $ex->getMessage()]);
+        }
+    }
+
     /** @return string applied | failed | skipped | error */
     private static function apply(array $r): string
     {
         $id = (int) $r['id'];
-        // Le joueur voit son extraction « en attente » (pas encore inscrite au registre). On l'inscrit d'abord : un débit ne doit
-        // pas être refusé pour solde insuffisant alors que le joueur dispose du métal qu'il voit. Un échec ici ne bloque pas
-        // l'ajustement (il sera simplement évalué sur le solde inscrit).
-        try {
-            Station::settle((int) $r['user_id']);
-        } catch (Throwable $ex) {
-            Logger::error('adjustment_settle_failed', ['id' => $id, 'err' => $ex->getMessage()]);
-        }
+        // AVANT : le joueur voit son extraction « en attente » (pas encore inscrite au registre). On l'inscrit d'abord : un débit ne
+        // doit pas être refusé pour solde insuffisant alors que le joueur dispose du métal qu'il voit.
+        self::settleStation((int) $r['user_id'], $id, 'before');
         $pdo = Db::pdo();
         try {
             $pdo->beginTransaction();
@@ -98,6 +106,8 @@ final class AdjustmentApplier
             $res = Ledger::apply((int) $r['user_id'], (int) $r['delta'], 'adjustment', 'adj:req:' . $id, 'adjustment', (string) $id, 'staff', (int) $r['decided_by']);
             Db::exec('UPDATE hq_adjustments SET ledger_seq = ? WHERE id = ?', [(int) $res['seq'], $id]);
             $pdo->commit();
+            // APRÈS : si le débit a libéré de la place, la veille de l'extracteur se referme tout de suite (DEC-087)
+            self::settleStation((int) $r['user_id'], $id, 'after');
             return 'applied';
         } catch (LedgerException $ex) {
             if ($pdo->inTransaction()) {
