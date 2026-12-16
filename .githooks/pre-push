@@ -1,0 +1,32 @@
+#!/bin/sh
+# Controle avant chaque push : confidentialite de TOUS les commits publies, pas d'ecrasement de l'historique public,
+# pas de suppression de branche, depot distant attendu. Contournement exceptionnel : git push --no-verify
+remote="$1"; url="$2"
+ROOT=$(git rev-parse --show-toplevel) || exit 1
+ZERO=0000000000000000000000000000000000000000
+rc=0
+
+pattern=$(git config --get pushcheck.urlPattern 2>/dev/null)
+if [ -n "$pattern" ] && ! printf '%s' "$url" | grep -Eq -- "$pattern"; then
+  echo "pre-push : le depot distant ne correspond pas a pushcheck.urlPattern. Rien n'est envoye."; echo "  distant : $url"; exit 1
+fi
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+  case "$local_ref" in refs/tags/*) continue ;; esac            # les etiquettes pointent sur des commits deja controles
+  if [ "$local_sha" = "$ZERO" ]; then
+    echo "pre-push : suppression de $remote_ref refusee. Rien n'est envoye."; exit 1
+  fi
+  if [ "$remote_sha" = "$ZERO" ]; then
+    bash "$ROOT/tools/pushcheck.sh" range --new "$local_sha" "$remote" || rc=1
+  else
+    if ! git cat-file -e "$remote_sha^{commit}" 2>/dev/null; then
+      echo "pre-push : le distant a des commits que tu n'as pas (fais d'abord : git pull --rebase). Rien n'est envoye."; exit 1
+    fi
+    if ! git merge-base --is-ancestor "$remote_sha" "$local_sha"; then
+      echo "pre-push : $remote_ref serait REECRITE (push force ou historique modifie). Sur un depot public, on ne reecrit jamais l'historique :"
+      echo "  corrige avec un NOUVEAU commit. Rien n'est envoye."; exit 1
+    fi
+    bash "$ROOT/tools/pushcheck.sh" range "$remote_sha" "$local_sha" || rc=1
+  fi
+done
+exit $rc

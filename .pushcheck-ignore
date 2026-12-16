@@ -1,0 +1,15 @@
+# Exceptions au controle de confidentialite (tools/pushcheck.sh). Colonnes separees par une TABULATION :
+#   REGLE <TAB> regex sur le chemin du fichier <TAB> regex sur la ligne ajoutee
+# Une colonne vide veut dire « tout ». Chaque exception doit etre justifiee par un commentaire au-dessus.
+#
+# Exemple (inactif) : une valeur de test qui ressemble a une cle
+# hex-key	^server/database/tests/unit-	^.*vecteur de test
+
+# --- Jeu de tests de pushcheck : il contient VOLONTAIREMENT de fausses IP, de fausses cles et de faux mots de passe pour
+# verifier que le controle les bloque. Exception limitee a ce seul fichier (tout autre fichier reste controle).
+private-ip	^tools/test-pushcheck\.sh$	
+hex-key	^tools/test-pushcheck\.sh$	
+key-assign	^tools/test-pushcheck\.sh$	
+private-key	^tools/test-pushcheck\.sh$	
+sql-password	^tools/test-pushcheck\.sh$	
+generic-password	^tools/test-pushcheck\.sh$	

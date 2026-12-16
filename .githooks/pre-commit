@@ -1,0 +1,4 @@
+#!/bin/sh
+# Controle de confidentialite avant chaque commit (voir tools/pushcheck.sh). Contournement exceptionnel : git commit --no-verify
+ROOT=$(git rev-parse --show-toplevel) || exit 1
+exec bash "$ROOT/tools/pushcheck.sh" staged
