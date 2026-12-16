@@ -4,8 +4,8 @@
 
 VOID STATION est un jeu de gestion de station spatiale persistant, accessible depuis un navigateur et développé dans l'univers Shendow.
 
-**Développeur :** Dorian Durand  
-**GitHub :** [TheArion28](https://github.com/TheArion28)  
+**Développeur :** Dorian Durand
+**GitHub :** https://github.com/TheArion28
 **Version actuelle :** Alpha 0.1b
 
 ## 🌌 Présentation
