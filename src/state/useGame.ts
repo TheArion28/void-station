@@ -127,5 +127,5 @@ export function useGame() {
     void api.station().then(onBootstrap)
   }, [onBootstrap])
 
-  return { phase, state, username, revision, busy, notice, act, refresh, loggedIn, logout, reload }
+  return { phase, state, username, revision, busy, notice, act, refresh, loggedIn, logout, reload, applyState: apply }
 }

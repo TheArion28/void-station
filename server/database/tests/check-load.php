@@ -46,6 +46,10 @@ foreach ([
     \App\Game\Inbox::class,
     \App\Game\ReturnReport::class,
     \App\Http\JournalController::class,
+    // 0.1b-8C : evenement d'instabilite
+    \App\Game\InstabilityRules::class,
+    \App\Game\Instability::class,
+    \App\Http\EventController::class,
 ] as $class) {
     try {
         if (!class_exists($class)) {

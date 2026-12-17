@@ -64,7 +64,8 @@ if [ "$MODE" = "--base" ]; then
   BASE_RE='^server/database/(migrations/[^/]+\.sql|grants/[^/]+\.sql|tests/test-grants-[^/]+\.php)$'
   mapfile -t FILES < <(printf '%s\n' "${FILES[@]}" | grep -E "$BASE_RE")
   [ "${#FILES[@]}" -gt 0 ] || die "--base : aucune migration, aucun droit ni test des droits dans ce lot"
-  awk -v re="$BASE_RE" '$2 ~ re' "$W/sums" > "$W/sums.base"; mv "$W/sums.base" "$W/sums"
+  # ENVIRON et non « awk -v » : -v interprete les barres obliques inverses (« \. » deviendrait « . », filtre trop large)
+  BASE_RE="$BASE_RE" awk '$2 ~ ENVIRON["BASE_RE"]' "$W/sums" > "$W/sums.base"; mv "$W/sums.base" "$W/sums"
   NAME="$NAME-base"
   echo "OK     --base : seuls ${#FILES[@]} fichier(s) (migrations, droits, tests des droits) seront installes"
 fi

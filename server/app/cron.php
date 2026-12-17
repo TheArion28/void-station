@@ -21,6 +21,7 @@ use App\Core\Db;
 use App\Core\Logger;
 use App\Game\AdjustmentApplier;
 use App\Game\FaultActivator;
+use App\Game\Instability;
 use App\Game\Journal;
 use App\Game\PausePurge;
 use App\Game\Reconciliation;
@@ -45,6 +46,7 @@ $purged = 0;
 $adjApplied = 0;
 $adjFailed = 0;
 $faultsHandled = 0;
+$eventsHandled = 0;
 $alerts = 0;
 $recon = null;
 $status = 'ok';
@@ -119,6 +121,17 @@ try {
     Logger::error('faults_failed', ['err' => $ex->getMessage()]);
 }
 
+// Evenements d'instabilite (0.1b-8C) : delais depasses fermes, effets en attente appliques, et ouverture automatique SEULEMENT si
+// EVENTS_AUTO=1 (desactive par defaut : un evenement s'ouvre alors a la main, par cli_event_open.php). Etape independante.
+try {
+    $auto = in_array(\App\Core\Config::get('EVENTS_AUTO', '0'), ['1', 1, true], true); // « true » est lu comme booleen par Config
+    $ev = Instability::cron($auto);
+    $eventsHandled = $ev['closed'] + $ev['applied'] + $ev['opened'];
+} catch (Throwable $ex) {
+    $status = 'error';
+    Logger::error('events_failed', ['err' => $ex->getMessage()]);
+}
+
 // Rapprochement quotidien du registre
 try {
     if ($forceReconcile || Reconciliation::dueNow()) {
@@ -129,11 +142,11 @@ try {
     Logger::error('reconciliation_cron_failed', ['err' => $ex->getMessage()]);
 }
 
-$summary = "mails=$sent echecs=$failed purges=$purged ajust=$adjApplied/$adjFailed pannes=$faultsHandled alertes=$alerts";
+$summary = "mails=$sent echecs=$failed purges=$purged ajust=$adjApplied/$adjFailed pannes=$faultsHandled alertes=$alerts evenements=$eventsHandled";
 if ($recon !== null) {
     $summary .= ' rapprochement=' . $recon['status'] . ':' . $recon['anomalies'];
 }
-if ($force || $sent + $failed + $purged + $adjApplied + $adjFailed + $faultsHandled + $alerts > 0 || $recon !== null || $status === 'error') {
+if ($force || $sent + $failed + $purged + $adjApplied + $adjFailed + $faultsHandled + $alerts + $eventsHandled > 0 || $recon !== null || $status === 'error') {
     try {
         Db::insert('cron_runs', [
             'task' => 'cron', 'host' => $host, 'started_at' => gmdate('Y-m-d H:i:s', $started),

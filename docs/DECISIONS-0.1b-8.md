@@ -99,3 +99,45 @@ Procédure d'exploitation : `docs/COMPTE-DE-SECOURS.md`.
 - **Front, nouveaux** : `useJournal`, `ReturnReport`, `Inbox`, `journalText`, `test/journal.test.tsx`.
 - **Front, modifiés** : `client.ts`, `StationPanel`, `App`, `fr.game.ts`, `game.css`, `layout.css`, `test/server-mock.ts`.
 - **Outil du poste** : `tools/preparer-lot.mjs`.
+
+## 8C : événement d'instabilité énergétique avec calibration (cahier V1.5 7.2, état 8B section 5)
+
+> Statut : **écrit et vérifié sur le banc de développement** (voir « Preuves »). Rien n'est validé en production tant que la sortie des commandes de la procédure n'a pas été collée.
+
+### Ce qui est livré
+
+- **Table `station_events`** (migration 015) : un événement par ligne, sa cible cachée, ses trois essais, sa fermeture et son effet. Un seul événement **ouvert** par joueur (clé unique sur `(user_id, is_open)`, où `is_open` vaut 1 ou `NULL`).
+- **Règle** : 24 h, cible de 1 à 7, 3 essais à 5 métal. Réponse `low`, `high` ou `ok`. Réussite : batterie pleine plus 10 métal de prime, plafonnés à la place restante du stockage. Échec (essais épuisés ou délai dépassé) : batterie vidée.
+- **Ouverture** : manuelle par `cli_event_open.php PSEUDO` ; automatique par le cron **seulement si `EVENTS_AUTO=1`** (désactivé par défaut) : extracteur lancé depuis 2 h au moins, hors panne, au plus un par semaine. Le HQ ne peut ni ouvrir, ni résoudre, ni même lire un événement.
+- **Routes** : `GET /api/event`, `POST /api/event/calibrate` (le client n'envoie que `value`). Codes : `invalid_value` (422), `no_event`, `event_closed`, `attempts_exhausted`, `insufficient_funds` (409).
+- **Journal** : faits `event_opened`, `calibration`, `event_succeeded`, `event_failed`, `event_effect` ; notifications ouverture (importante), réussite (information), échec (importante). Rapport de retour : compte les résultats, **jamais** les essais.
+- **Front** : bloc de calibration **dans** le panneau de station, textes par identifiant, aucun nouveau minuteur.
+
+### Décisions de réalisation
+
+- **DEC-117 : l'état 8B fait foi sur le cahier V1.5.** Le cahier (7.2) parle de « bonus temporaire » et de « pénalité temporaire » ; l'état 8B précise batterie pleine plus 10 métal, ou batterie vidée. C'est ce dernier qui est implémenté. Un effet temporaire demanderait un second modèle d'énergie : à décider avant la 0.1c si on le souhaite.
+- **DEC-118 : l'effet est appliqué par la station, sous son verrou, une seule fois, et seulement hors panne.** La batterie d'une panne est recalculée depuis sa batterie de départ : y écrire une valeur serait écrasé. Pendant une panne l'effet reste « en attente » (`effect_applied_at` vide) et s'applique à la première lecture qui suit la fin de la panne. Trois garde-fous indépendants empêchent une double application : le filtre de `lockCurrent`, la condition de `Station`, la clause `WHERE` de l'`UPDATE` (qui doit toucher exactement une ligne).
+- **DEC-119 : ordre de verrouillage unique : station, puis événement, puis portefeuille.** L'événement est relu sans verrou, puis verrouillé par clé primaire : pas de verrou d'intervalle, donc pas d'interblocage entre deux requêtes du même joueur.
+- **DEC-120 : le délai se constate à la lecture.** Un événement échu est fermé en échec dès la première lecture (même sans cron), **daté de son échéance exacte**, jamais de l'heure de la lecture. Le cron ferme ceux des joueurs absents.
+- **DEC-121 : l'essai est débité dans la même transaction que son enregistrement.** Clé du registre `calib:<événement>:<n>`, clé de la prime `evbonus:<événement>`. Un solde insuffisant annule tout : l'essai n'est pas compté. La valeur est validée **avant** toute lecture (entier strict de 1 à 7 ; `"3"`, `3.5`, `true` sont refusés).
+- **DEC-122 : la cible n'est jamais envoyée avant la fin.** Ni par l'API de l'événement, ni par le résumé joint à l'état de la station. Les indices affichés sont recalculés par le serveur à chaque lecture : le client ne conserve ni ne calcule rien.
+- **DEC-123 : les contraintes CHECK de la table sont écrites sans résultat `NULL`.** MariaDB accepte une contrainte dont le résultat est inconnu : un événement « ouvert » sans marqueur `is_open` passait d'abord, et échappait à la clé unique. Toutes les comparaisons de colonnes nullables utilisent `<=>`. Le test des droits couvre ce piège.
+- **DEC-124 : droits par colonne.** Le jeu peut lire et ajouter ; il ne peut modifier que `status, is_open, closed_at, outcome, attempts, try1..3, effect, effect_applied_at`. La cible, le joueur, l'origine et les dates sont immuables ; pas de `DELETE` : l'historique reste. Le HQ n'a aucun droit sur la table.
+- **DEC-125 : pas de nouveau rythme de relecture.** L'événement est relu quand le résumé de la station change (ouverture, fermeture, effet), déjà relue à 5, 15 ou 60 s, et après chaque essai.
+- **DEC-126 : `deploy-lot.sh` utilise `ENVIRON` et non `awk -v`** pour le filtre `--base` : `-v` interprète les barres obliques inverses, et `\.` devenait `.` (un nom comme `aXsql` passait pour une migration).
+
+### Preuves (banc de développement, pas le serveur de production)
+
+- Droits : `test-grants-015` 58 OK (jeu) et 6 OK (HQ) ; 4 mutations de droits toutes détectées ; retour arrière (révocation, `DROP TABLE`, purge de la version) puis réapplication rejoués.
+- Serveur : `test-16` 101 OK ; 14 mutations détectées sur 16 (les 2 autres sont équivalentes : garde-fous redondants, retirer un seul ne change rien d'observable). `unit-instability` 52 OK (3 mutations détectées).
+- Régression : toutes les suites antérieures identiques à leurs chiffres d'avant le lot ; les 13 échecs restants du banc sont les mêmes avant et après (VM2 et cache Apache absents du banc).
+- Front : 45 tests (35 existants plus 10), 4 mutations détectées sur 5 (la cinquième est équivalente : le serveur envoie `null`).
+- Mise en page (navigateur sans écran, API simulée dans le pire cas : panne en cours, rapport complet, journal ouvert, événement à 2 essais), 10 tailles de 320×568 à 1920×1080 : le bloc de calibration reste dans le panneau, sans débordement horizontal, boutons de 44 px en tactile. **9 tailles sans aucun chevauchement.** À **768×1024 en tactile**, `.modules` recouvre de 16 px le haut du panneau (1851 px²) ; à 320 px, le contenu du HUD déborde de son cadre pendant une panne. **Ces deux défauts sont identiques à l'octet près en 8B** (mêmes cotes mesurées sur `36bc86a`) : ils ne viennent pas de ce lot, et ne sont pas corrigés ici (hors périmètre). À traiter dans un lot d'interface dédié.
+
+### Fichiers
+
+- **Migration et droits** : `015_instability.sql`, `grants/015_instability.sql`, `grants/015_instability_revoke.sql`, `test-grants-015.php`.
+- **Serveur, nouveaux** : `InstabilityRules`, `Instability`, `EventController`, `cli_event_open.php`, `test-16.sh`, `unit-instability.php`.
+- **Serveur, modifiés** : `Station` (crochets de l'événement), `Ledger` (motifs), `hq/Labels.php`, `ReturnReport`, `routes.php`, `cron.php`, `cli_journal.php` (`verify`), `check-load.php`, `run-all.sh`, `station-cli.php`, `bin/deploy-lot.sh`.
+- **Front, nouveaux** : `useEvent`, `Calibration`, `Countdown`, `test/event.test.tsx`.
+- **Front, modifiés** : `client.ts`, `App`, `StationPanel`, `useGame`, `journalText`, `errors.ts`, `fr.game.ts`, `game.css`, `test/server-mock.ts`.

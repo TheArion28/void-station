@@ -28,14 +28,29 @@ use Throwable;
  * - Journal (0.1b-8B) : les faits (game_events) et notifications sont écrits ICI, sous le verrou de la station, dans la même
  *   transaction, avec des clés tirées de ce qui s'est passé. Un fait d'extraction reprend la clé de l'écriture du registre :
  *   la somme des faits d'extraction égale la somme du registre. Une erreur du journal ne bloque jamais la station.
+ * - Événement d'instabilité (0.1b-8C) : ouverture, essai de calibration, fermeture par délai et EFFET (batterie) passent ICI, sous
+ *   le verrou de la station. Ordre de verrouillage unique : station, puis événement, puis portefeuille (l'événement est verrouillé
+ *   avant toute écriture du registre). L'effet n'est appliqué que hors panne : la batterie d'une panne est recalculée depuis sa
+ *   batterie de départ ; pendant une panne il reste en attente, puis est appliqué une seule fois à la fin de la panne.
  */
 final class Station
 {
-    /** @param string $action state | repair | extract | settle (réservé : règlement interne, jamais exposé en HTTP) */
-    public static function run(int $userId, string $action): array
+    /**
+     * @param string $action state | repair | extract | calibrate | settle | event_open
+     *   settle et event_open sont RÉSERVÉS (règlement interne, cron, outil en ligne de commande) : jamais exposés en HTTP.
+     * @param mixed $arg calibrate : la valeur essayée (entier de 1 à 7, seule donnée envoyée par le client) ; event_open : 'manual' | 'auto'
+     */
+    public static function run(int $userId, string $action, mixed $arg = null): array
     {
-        if (!in_array($action, ['state', 'repair', 'extract', 'settle'], true)) {
+        if (!in_array($action, ['state', 'repair', 'extract', 'calibrate', 'settle', 'event_open'], true)) {
             throw new GameException('invalid_action');
+        }
+        // Validé AVANT toute lecture ou écriture : une valeur invalide ne coûte rien et ne règle rien
+        if ($action === 'calibrate' && !InstabilityRules::validValue($arg)) {
+            throw new GameException('invalid_value');
+        }
+        if ($action === 'event_open' && !in_array($arg, ['manual', 'auto'], true)) {
+            throw new GameException('invalid_value');
         }
         self::prepare($userId);
 
@@ -43,7 +58,7 @@ final class Station
         for ($try = 1; ; $try++) {
             try {
                 $pdo->beginTransaction();
-                $result = self::locked($userId, $action);
+                $result = self::locked($userId, $action, $arg);
                 $pdo->commit();
                 return $result;
             } catch (Throwable $ex) {
@@ -81,11 +96,11 @@ final class Station
         Db::exec('INSERT INTO stations (user_id) VALUES (?) ON DUPLICATE KEY UPDATE user_id = user_id', [$userId]);
     }
 
-    private static function locked(int $userId, string $action): array
+    private static function locked(int $userId, string $action, mixed $arg = null): array
     {
         $s = Db::one(
             'SELECT relay_state, extractor_active, battery, UNIX_TIMESTAMP(battery_at) AS bat_ts,
-                    UNIX_TIMESTAMP(repair_ready_at) AS ready_ts,
+                    UNIX_TIMESTAMP(repair_ready_at) AS ready_ts, UNIX_TIMESTAMP(extractor_started_at) AS started_ts,
                     UNIX_TIMESTAMP(last_extracted_at) AS last_ts, UNIX_TIMESTAMP() AS now_ts
              FROM stations WHERE user_id = ? FOR UPDATE',
             [$userId]
@@ -101,6 +116,11 @@ final class Station
         $battery = (int) $s['battery'];
         $batAt = (int) $s['bat_ts'];
         $cap = Ledger::capacity();
+        $startedTs = $s['started_ts'] === null ? null : (int) $s['started_ts'];
+
+        // 0. Événement d'instabilité courant (ouvert, ou fermé avec un effet en attente), verrouillé ICI : après la station, avant
+        //    toute écriture du registre (ordre de verrouillage unique : station, événement, portefeuille).
+        $ev = Instability::lockCurrent($userId);
 
         // 1. Fin de réparation (calculée à la lecture)
         if ($relay === 'repairing' && $ready !== null && $now >= $ready) {
@@ -119,6 +139,11 @@ final class Station
         //    pleine panne, panne déjà terminée), la borne descend à son début, sinon une veille fermée pendant la panne serait ignorée.
         $pauses = $active ? self::pauses($userId, self::pausesFrom($userId, $last !== null ? min($batAt, $last) : $batAt)) : [];
         $fault = self::settleEnergy($userId, $now, $active, $battery, $batAt, $pauses);
+
+        // 2b. Délai de l'événement dépassé : fermé en échec, visible dès cette lecture (sans attendre le cron)
+        if ($ev !== null && $ev['status'] === 'open') {
+            $ev = Instability::expire($ev, $now);
+        }
 
         // 3. Extraction due depuis la dernière inscription : secondes ALIMENTÉES seulement
         $pending = 0;
@@ -157,6 +182,7 @@ final class Station
 
         // 4. Action demandée
         $already = false;
+        $calibration = null;
         if ($action === 'repair') {
             if ($relay === 'broken') {
                 // Lève insufficient_funds : toute la transaction est annulée, rien n'est débité ni modifié
@@ -170,6 +196,14 @@ final class Station
             } else {
                 $already = true; // double clic, deuxième onglet : aucun second débit
             }
+        } elseif ($action === 'calibrate') {
+            // Le joueur est déjà « réglé » (extraction en attente inscrite : tout action autre que « state » inscrit). L'essai débite
+            // le registre dans cette même transaction : un solde insuffisant annule tout, l'essai n'est pas compté.
+            $cal = Instability::calibrate($userId, $ev, $arg, $now);
+            $ev = $cal['event'];
+            $calibration = ['attempt' => $cal['attempt'], 'hint' => $cal['hint'], 'closed' => $cal['closed']];
+        } elseif ($action === 'event_open') {
+            $ev = Instability::open($userId, (string) $arg, $now, $ev, $fault, $active, $startedTs);
         } elseif ($action === 'extract') {
             if ($relay !== 'repaired') {
                 throw new GameException('relay_not_ready');
@@ -188,6 +222,16 @@ final class Station
                 );
                 $active = true;
             }
+        }
+
+        // 4b. Effet d'un événement fermé : appliqué ICI, une seule fois, et seulement HORS panne. Pendant une panne il reste en
+        //     attente (la batterie d'une panne est recalculée depuis sa batterie de départ) ; il est appliqué dès la panne finie.
+        //     Après l'extraction et l'action : la prime se calcule sur le stock à jour, et la veille ci-dessous en tient compte.
+        if ($ev !== null && $ev['effect'] !== null && $ev['applied_ts'] === null && $fault === null) {
+            $applied = Instability::applyEffect($userId, $ev, $now, $cap);
+            $battery = $applied['battery'];
+            $batAt = $now;
+            $ev['applied_ts'] = $now;
         }
 
         // 5. Veille de l'extracteur : constatée APRÈS l'extraction et l'action (le stock et l'état « lancé » sont à jour).
@@ -244,8 +288,13 @@ final class Station
                 ],
             ],
         ];
+        // Résumé de l'événement (jamais la cible) : le front relit GET /api/event quand il change
+        $out['event'] = Instability::summary($ev, $now);
         if ($action !== 'state') {
             $out['already'] = $already;
+        }
+        if ($calibration !== null) {
+            $out['calibration'] = $calibration;
         }
         return $out;
     }

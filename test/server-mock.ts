@@ -1,6 +1,16 @@
 // Simule l'API PHP (memes champs, memes codes, memes statuts, memes regles CSRF) pour tester le front.
 type Json = Record<string, unknown>
 
+export type MockEvent = {
+  status: 'open' | 'succeeded' | 'failed'
+  target: number // cachée : jamais renvoyée tant que l'événement est ouvert
+  tries: number[]
+  endsAt: number // instant (ms)
+  outcome: 'success' | 'attempts' | 'timeout' | null
+  effectPending: boolean
+  bonus: number
+}
+
 export type Mock = {
   state: {
     csrf: string
@@ -22,6 +32,9 @@ export type Mock = {
     notifications: { id: number; kind: string; priority: 'critical' | 'important' | 'info'; params: number[]; at: number; read: boolean; text?: string }[]
     mute: boolean
     journalDown: boolean
+    // 0.1b-8C : événement d'instabilité (null par défaut : les tests antérieurs ne voient aucune différence)
+    event: MockEvent | null
+    eventBodies: Json[]
   }
   fetch: typeof fetch
 }
@@ -31,6 +44,20 @@ export function makeMock(): Mock {
     csrf: 'csrf-1', loggedIn: false, username: 'Dorian', metal: 40, relay: 'broken', secondsLeft: 0, extractor: false,
     batteryPercent: 33, faultEndsAt: null, shed: false, verifyToken: 'ab'.repeat(32), calls: [],
     report: null, until: 1797500000, acked: [], notifications: [], mute: false, journalDown: false,
+    event: null, eventBodies: [],
+  }
+  const hintOf = (v: number, target: number) => (v === target ? 'ok' : v < target ? 'low' : 'high')
+  const eventView = (): Json | null => {
+    const e = state.event
+    if (e === null) return null
+    const open = e.status === 'open'
+    return {
+      id: 7, status: e.status, ends_in: open ? Math.max(1, Math.ceil((e.endsAt - Date.now()) / 1000)) : 0,
+      attempts_used: e.tries.length, attempts_max: 3, attempt_cost: 5, range_min: 1, range_max: 7,
+      tries: e.tries.map((value) => ({ value, hint: hintOf(value, e.target) })),
+      outcome: e.outcome, effect: open ? null : e.status === 'succeeded' ? 'success' : 'failure', effect_pending: e.effectPending,
+      bonus: e.bonus, bonus_max: 10, target: open ? null : e.target,
+    }
   }
   const inbox = (extra: Json = {}): Json => {
     const visible = state.notifications.filter((n) => !state.mute || n.priority !== 'info')
@@ -52,6 +79,7 @@ export function makeMock(): Mock {
         battery: { stored: Math.round(state.batteryPercent * 18), max: 1800, percent: state.batteryPercent },
         fault: { ongoing: fault, ends_in: fault ? Math.max(1, Math.ceil(((state.faultEndsAt ?? 0) - Date.now()) / 1000)) : 0 },
       },
+      event: { open: state.event?.status === 'open', closes_in: state.event?.status === 'open' ? Math.max(1, Math.ceil((state.event.endsAt - Date.now()) / 1000)) : 0, effect_pending: state.event?.effectPending ?? false },
       ...extra,
     }
   }
@@ -100,6 +128,32 @@ export function makeMock(): Mock {
         if (faultOn() && !state.extractor) return res(409, { ok: false, error: 'fault_active' })
         state.extractor = true
         return res(200, station({ already: false }))
+      case 'GET /api/event':
+        return state.loggedIn ? res(200, { ok: true, event: eventView() }) : res(401, { error: 'auth' })
+      case 'POST /api/event/calibrate': {
+        if (!state.loggedIn) return res(401, { error: 'auth' })
+        state.eventBodies.push(body)
+        const v = body.value
+        if (typeof v !== 'number' || !Number.isInteger(v) || v < 1 || v > 7) return res(422, { ok: false, error: 'invalid_value' })
+        const e = state.event
+        if (e === null) return res(409, { ok: false, error: 'no_event' })
+        if (e.status !== 'open') return res(409, { ok: false, error: e.outcome === 'attempts' ? 'attempts_exhausted' : 'event_closed' })
+        if (state.metal < 5) return res(409, { ok: false, error: 'insufficient_funds' })
+        state.metal -= 5
+        e.tries.push(v)
+        const hint = hintOf(v, e.target)
+        const closed = hint === 'ok' || e.tries.length >= 3
+        if (closed) {
+          e.status = hint === 'ok' ? 'succeeded' : 'failed'
+          e.outcome = hint === 'ok' ? 'success' : 'attempts'
+          if (hint === 'ok') {
+            e.bonus = Math.max(0, Math.min(10, 200 - state.metal))
+            state.metal += e.bonus
+          }
+          state.batteryPercent = hint === 'ok' ? 100 : 0
+        }
+        return res(200, { ok: true, calibration: { attempt: e.tries.length, hint, closed }, event: eventView(), station: station() })
+      }
       case 'GET /api/report':
         if (!state.loggedIn) return res(401, { error: 'auth' })
         if (state.journalDown) return res(500, { ok: false, error: 'server_error' })

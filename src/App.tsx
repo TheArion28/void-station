@@ -12,12 +12,14 @@ import StationPanel from './ui/StationPanel'
 import TokenPage from './ui/TokenPage'
 import ReturnReport from './ui/ReturnReport'
 import Inbox from './ui/Inbox'
+import Calibration from './ui/Calibration'
 import { canUseWebGL } from './utils/webgl'
 import { t } from './i18n/t'
 import { blip, setAmbienceStation } from './audio/ambience'
 import { useGame } from './state/useGame'
 import { useFaultSignal } from './state/useFaultSignal'
 import { useJournal } from './state/useJournal'
+import { useEvent } from './state/useEvent'
 import './ui/game.css'
 import './ui/layout.css'
 
@@ -33,6 +35,7 @@ function Game() {
   const [fading, setFading] = useState(false)
   const game = useGame()
   const journal = useJournal(game.phase === 'ready')
+  const event = useEvent(game.phase === 'ready', game.state?.event, game.applyState, () => void game.refresh())
   // DEC-085 : son et titre de l'onglet suivent la station du joueur, même pendant l'aperçu de la station de guilde
   useFaultSignal(game.phase === 'ready' ? game.state : null)
 
@@ -112,6 +115,19 @@ function Game() {
             onRefresh={() => void game.refresh()}
             onLogout={() => void game.logout()}
             report={journal.report && <ReturnReport report={journal.report} onAck={() => void journal.ackReport()} />}
+            event={
+              event.view && (
+                <Calibration
+                  event={event.view}
+                  metal={game.state.metal}
+                  revision={game.revision}
+                  busy={event.busy}
+                  notice={event.notice}
+                  onTry={(v) => void event.calibrate(v)}
+                  onRefresh={() => void game.refresh()}
+                />
+              )
+            }
           >
             {journal.inbox && (
               <Inbox

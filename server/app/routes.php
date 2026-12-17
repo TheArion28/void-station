@@ -4,6 +4,7 @@ declare(strict_types=1);
 use App\Core\Router;
 use App\Http\AccountController;
 use App\Http\AuthController;
+use App\Http\EventController;
 use App\Http\JournalController;
 use App\Http\PageController;
 use App\Http\StationController;
@@ -40,3 +41,8 @@ Router::post('/api/inbox/read', [JournalController::class, 'read'], ['throttle:a
 Router::post('/api/inbox/prefs', [JournalController::class, 'prefs'], ['throttle:action,30,60', 'auth']);
 Router::get('/api/report', [JournalController::class, 'report'], ['throttle:report,30,60', 'auth']);
 Router::post('/api/report/ack', [JournalController::class, 'ack'], ['throttle:action,30,60', 'auth']);
+
+// Evenement d'instabilite (0.1b-8C). Identite = session ; le client n'envoie QUE la valeur essayee (entier de 1 a 7). Le serveur
+// decide du cout, de la duree, de la cible cachee, du resultat et de l'effet. Le HQ n'a aucune route ici.
+Router::get('/api/event', [EventController::class, 'show'], ['throttle:event,60,60', 'auth']);
+Router::post('/api/event/calibrate', [EventController::class, 'calibrate'], ['throttle:action,30,60', 'auth']);

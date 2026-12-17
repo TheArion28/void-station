@@ -18,6 +18,36 @@ export type StationState = {
     fault: { ongoing: boolean; ends_in: number }
   }
   already?: boolean
+  // Événement d'instabilité (0.1b-8C) : simple résumé, JAMAIS la cible. Optionnel : absent des réponses antérieures à la 0.1b-8C.
+  event?: { open: boolean; closes_in: number; effect_pending: boolean }
+}
+
+// Événement d'instabilité (0.1b-8C) : le serveur décide du coût, de la durée, de la cible cachée et du résultat.
+// Le client n'envoie que la valeur essayée (entier de 1 à 7) ; les indices sont calculés par le serveur.
+export type Hint = 'low' | 'high' | 'ok'
+export type EventView = {
+  id: number
+  status: 'open' | 'succeeded' | 'failed'
+  ends_in: number
+  attempts_used: number
+  attempts_max: number
+  attempt_cost: number
+  range_min: number
+  range_max: number
+  tries: { value: number; hint: Hint }[]
+  outcome: 'success' | 'attempts' | 'timeout' | null
+  effect: 'success' | 'failure' | null
+  effect_pending: boolean
+  bonus: number
+  bonus_max: number
+  // null tant que l'événement est ouvert : la cible n'est révélée qu'après la fin
+  target: number | null
+}
+export type EventResponse = { event: EventView | null }
+export type CalibrateResponse = {
+  calibration: { attempt: number; hint: Hint; closed: boolean } | null
+  event: EventView | null
+  station: StationState
 }
 
 // Journal du joueur (0.1b-8B). Le serveur ne fournit que des types et des entiers : le texte est choisi par le front.
@@ -33,6 +63,10 @@ export type ReturnReportData = {
   shed_minutes: number
   storage_full: number
   battery_percent: number
+  // 0.1b-8C : résultats des événements (les essais de calibration n'en sont pas). Optionnels : rapports antérieurs.
+  events_opened?: number
+  events_succeeded?: number
+  events_failed?: number
 }
 // until : borne fixée par le serveur, renvoyée telle quelle à l'acquittement
 export type ReportResponse = { report: ReturnReportData | null; until: number }
@@ -118,6 +152,8 @@ export const api = {
   station: () => send<StationState>('GET', '/api/station'),
   repair: () => post<StationState>('/api/station/repair'),
   extract: () => post<StationState>('/api/station/extract'),
+  event: () => send<EventResponse>('GET', '/api/event'),
+  calibrate: (value: number) => post<CalibrateResponse>('/api/event/calibrate', { value }),
   inbox: () => send<InboxData>('GET', '/api/inbox'),
   inboxRead: (ids: number[]) => post<InboxData>('/api/inbox/read', { ids }),
   inboxReadAll: () => post<InboxData>('/api/inbox/read', { all: true }),

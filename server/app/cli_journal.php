@@ -8,7 +8,9 @@ declare(strict_types=1);
  * cutoff : pose la date de coupure (une seule fois ; la relancer affiche la date deja posee). Sans retro-remplissage, la
  *          regle « somme des faits d'extraction = somme du registre » ne vaut que pour les ecritures POSTERIEURES.
  * verify : chaque ecriture d'extraction du registre posterieure a la coupure (et de moins de 85 jours, les faits etant purges
- *          a 90) a exactement un fait de meme cle et de meme montant, et inversement. Code 0 si conforme, 1 sinon, 2 erreur.
+ *          a 90) a exactement un fait de meme cle et de meme montant, et inversement. Depuis 0.1b-8C, meme exigence pour les
+ *          essais de calibration et les primes d'evenement, et chaque evenement clos a son fait de fin.
+ *          Code 0 si conforme, 1 sinon, 2 erreur.
  */
 if (PHP_SAPI !== 'cli') {
     http_response_code(404);
@@ -49,9 +51,33 @@ try {
                 "SELECT COUNT(*) FROM game_events g LEFT JOIN ledger_entries l
                    ON l.user_id = g.user_id AND l.idem_key = g.dedupe_key AND l.reason = 'extraction'
                  WHERE g.type = 'extraction' AND g.occurred_at > ? AND l.id IS NULL", [$from]);
-            $ok = $missing === 0 && $orphans === 0 && (int) $l['s'] === (int) $g['s'];
-            printf("%s depuis %s : registre %d ecriture(s) / %d metal ; faits %d / %d metal ; sans fait %d ; fait sans ecriture %d\n",
-                $ok ? 'OK' : 'ECART', $from, $l['n'], $l['s'], $g['n'], $g['s'], $missing, $orphans);
+            // 0.1b-8C : essais de calibration (debit, cle « calib:<evenement>:<n> » = cle du registre), primes de reussite
+            // (cle « evbonus:<evenement> » = valeur v1 du fait « event_effect »), fin de chaque evenement clos.
+            $calMissing = (int) Db::val(
+                "SELECT COUNT(*) FROM ledger_entries l LEFT JOIN game_events g
+                   ON g.user_id = l.user_id AND g.dedupe_key = l.idem_key AND g.type = 'calibration'
+                 WHERE l.reason = 'calibration' AND l.created_at > ? AND (g.id IS NULL OR g.v4 <> -l.delta)", [$from]);
+            $calOrphans = (int) Db::val(
+                "SELECT COUNT(*) FROM game_events g LEFT JOIN ledger_entries l
+                   ON l.user_id = g.user_id AND l.idem_key = g.dedupe_key AND l.reason = 'calibration'
+                 WHERE g.type = 'calibration' AND g.occurred_at > ? AND l.id IS NULL", [$from]);
+            $bonusMissing = (int) Db::val(
+                "SELECT COUNT(*) FROM ledger_entries l LEFT JOIN game_events g
+                   ON g.user_id = l.user_id AND g.type = 'event_effect' AND l.idem_key = CONCAT('evbonus:', g.v1) AND g.v3 = l.delta
+                 WHERE l.reason = 'event_bonus' AND l.created_at > ? AND g.id IS NULL", [$from]);
+            $bonusOrphans = (int) Db::val(
+                "SELECT COUNT(*) FROM game_events g LEFT JOIN ledger_entries l
+                   ON l.user_id = g.user_id AND l.idem_key = CONCAT('evbonus:', g.v1) AND l.reason = 'event_bonus'
+                 WHERE g.type = 'event_effect' AND g.v3 > 0 AND g.occurred_at > ? AND l.id IS NULL", [$from]);
+            $endMissing = (int) Db::val(
+                "SELECT COUNT(*) FROM station_events e LEFT JOIN game_events g
+                   ON g.user_id = e.user_id AND g.dedupe_key = CONCAT('event:', e.id, ':end')
+                 WHERE e.status <> 'open' AND e.closed_at > ? AND g.id IS NULL", [$from]);
+            $ok = $missing === 0 && $orphans === 0 && (int) $l['s'] === (int) $g['s']
+                && $calMissing === 0 && $calOrphans === 0 && $bonusMissing === 0 && $bonusOrphans === 0 && $endMissing === 0;
+            printf("%s depuis %s : registre %d ecriture(s) / %d metal ; faits %d / %d metal ; sans fait %d ; fait sans ecriture %d ; calibrations sans fait %d, fait sans ecriture %d ; primes sans fait %d, fait sans ecriture %d ; evenements clos sans fait de fin %d\n",
+                $ok ? 'OK' : 'ECART', $from, $l['n'], $l['s'], $g['n'], $g['s'], $missing, $orphans,
+                $calMissing, $calOrphans, $bonusMissing, $bonusOrphans, $endMissing);
             exit($ok ? 0 : 1);
         default:
             fwrite(STDERR, "usage : cli_journal.php cutoff | verify\n");

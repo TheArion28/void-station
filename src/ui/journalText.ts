@@ -22,6 +22,10 @@ export function reportLines(r: ReturnReportData): string[] {
   if (r.faults_ended > 0) lines.push(tf('report.faults_ended', { n: r.faults_ended }))
   if (r.shed_minutes > 0) lines.push(tf('report.shed', { n: r.shed_minutes }))
   if (r.storage_full > 0) lines.push(t('report.storage'))
+  // 0.1b-8C : les résultats des instabilités seulement (les essais de calibration ne sont jamais comptés)
+  if ((r.events_opened ?? 0) > 0) lines.push(tf('report.events_opened', { n: r.events_opened ?? 0 }))
+  if ((r.events_succeeded ?? 0) > 0) lines.push(tf('report.events_succeeded', { n: r.events_succeeded ?? 0 }))
+  if ((r.events_failed ?? 0) > 0) lines.push(tf('report.events_failed', { n: r.events_failed ?? 0 }))
   lines.push(tf('report.battery', { n: r.battery_percent }))
   return lines
 }
@@ -35,6 +39,9 @@ export function itemText(item: InboxItem): string {
     case 'fault_ended': return p1 > 0 ? tf('inbox.fault_ended.shed', { min: p1 }) : t('inbox.fault_ended')
     case 'storage_full': return tf('inbox.storage_full', { cap: p1 })
     case 'relay_repaired': return t('inbox.relay_repaired')
+    case 'event_opened': return tf('inbox.event_opened', { h: p1 })
+    case 'event_succeeded': return p1 === 1 ? t('inbox.event_succeeded.one') : tf('inbox.event_succeeded', { n: p1 })
+    case 'event_failed': return p1 === 2 ? t('inbox.event_failed.timeout') : t('inbox.event_failed.attempts')
     default: return t('inbox.unknown')
   }
 }

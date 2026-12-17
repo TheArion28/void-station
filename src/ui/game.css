@@ -105,6 +105,17 @@
 .inbox-meta { font-size: 11px; opacity: 0.8; }
 .inbox-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
 .inbox-mute { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+/* 0.1b-8C : instabilité énergétique et calibration, DANS le panneau de station (prototype) */
+.card-event { margin: 8px 0; padding: 6px 8px; background: rgba(255, 179, 71, 0.1); border-left: 3px solid #ffb347; border-radius: 3px; }
+.card-event p { margin: 4px 0; }
+.card-event .card-sub { margin-top: 2px; }
+.card-event.done { background: rgba(126, 232, 160, 0.1); border-left-color: #7ee8a0; }
+.card-event.failed { background: rgba(255, 138, 128, 0.1); border-left-color: #ff8a80; }
+.event-tries { margin: 4px 0; padding-left: 20px; }
+.calib-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(36px, 1fr)); gap: 6px; margin: 8px 0; }
+.calib-grid .primary-btn { min-width: 0; padding: 6px 0; }
 @media (pointer: coarse) {
+  .calib-grid { grid-template-columns: repeat(auto-fit, minmax(44px, 1fr)); }
+  .calib-grid .primary-btn { min-height: 44px; }
   .inbox-mute { min-height: 44px; }
 }
