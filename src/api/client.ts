@@ -20,6 +20,23 @@ export type StationState = {
   already?: boolean
 }
 
+// Journal du joueur (0.1b-8B). Le serveur ne fournit que des types et des entiers : le texte est choisi par le front.
+export type Priority = 'critical' | 'important' | 'info'
+export type InboxItem = { id: number; kind: string; priority: Priority; params: number[]; at: number; read: boolean }
+export type InboxData = { items: InboxItem[]; unread: number; mute_info: boolean }
+export type ReturnReportData = {
+  away_seconds: number
+  metal: number
+  relay_repaired: number
+  faults: number
+  faults_ended: number
+  shed_minutes: number
+  storage_full: number
+  battery_percent: number
+}
+// until : borne fixée par le serveur, renvoyée telle quelle à l'acquittement
+export type ReportResponse = { report: ReturnReportData | null; until: number }
+
 export type SessionInfo = {
   authenticated: boolean
   username: string | null
@@ -101,6 +118,12 @@ export const api = {
   station: () => send<StationState>('GET', '/api/station'),
   repair: () => post<StationState>('/api/station/repair'),
   extract: () => post<StationState>('/api/station/extract'),
+  inbox: () => send<InboxData>('GET', '/api/inbox'),
+  inboxRead: (ids: number[]) => post<InboxData>('/api/inbox/read', { ids }),
+  inboxReadAll: () => post<InboxData>('/api/inbox/read', { all: true }),
+  inboxMute: (mute: boolean) => post<InboxData>('/api/inbox/prefs', { mute_info: mute }),
+  report: () => send<ReportResponse>('GET', '/api/report'),
+  reportAck: (until: number) => post<{ acked: number }>('/api/report/ack', { until }),
   register: (username: string, email: string, password: string) =>
     post<{ message: string }>('/api/register', { username, email, password }),
   async login(identifier: string, password: string): Promise<ApiResult<Record<string, unknown>>> {

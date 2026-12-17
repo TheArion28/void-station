@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import type { StationState } from '../api/client'
 import { t, tf, type StringId } from '../i18n/t'
 
@@ -12,6 +12,10 @@ type Props = {
   onExtract: () => void
   onRefresh: () => void
   onLogout: () => void
+  // Journal du joueur (0.1b-8B) : rapport de retour en tête, notifications en bas. Ils vivent DANS ce panneau, donc dans
+  // la grille de layout.css sur petit écran : aucun nouveau bloc ne peut chevaucher le HUD ni N.O.V.A.
+  report?: ReactNode
+  children?: ReactNode
 }
 
 const RELAY: Record<StationState['relay']['state'], StringId> = {
@@ -44,7 +48,7 @@ function Countdown({ seconds, onDone }: { seconds: number; onDone: () => void })
 }
 
 /** Station du joueur : métal, énergie, relais, extracteur. Les boutons ne font que demander : le serveur décide. */
-export default function StationPanel({ username, state, revision, busy, notice, onRepair, onExtract, onRefresh, onLogout }: Props) {
+export default function StationPanel({ username, state, revision, busy, notice, onRepair, onExtract, onRefresh, onLogout, report, children }: Props) {
   const { energy, extractor } = state
   const fault = energy.fault.ongoing
   const repairing = state.relay.state === 'repairing'
@@ -57,6 +61,7 @@ export default function StationPanel({ username, state, revision, busy, notice, 
     <section className="side card" aria-labelledby="station-title">
       <h2 id="station-title" className="card-title">{t('station.title')}</h2>
       {username && <p className="card-note">{tf('station.commander', { name: username })}</p>}
+      {report}
 
       <dl className="stats">
         <dt>{t('station.metal')}</dt>
@@ -117,6 +122,8 @@ export default function StationPanel({ username, state, revision, busy, notice, 
       {extractor.active && !extractor.shed && extractor.full && <p className="card-note" role="status">{t('station.extractor.full')}</p>}
 
       {notice && <p className="card-error" role="alert">{t(notice)}</p>}
+
+      {children}
 
       <button type="button" className="link-btn" onClick={onLogout}>{t('auth.logout')}</button>
     </section>

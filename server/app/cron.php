@@ -21,6 +21,7 @@ use App\Core\Db;
 use App\Core\Logger;
 use App\Game\AdjustmentApplier;
 use App\Game\FaultActivator;
+use App\Game\Journal;
 use App\Game\PausePurge;
 use App\Game\Reconciliation;
 use App\Services\AlertMailer;
@@ -91,6 +92,8 @@ try {
         $purged += Db::exec('DELETE FROM reconciliation_runs WHERE started_at < UTC_TIMESTAMP() - INTERVAL 90 DAY');
         // Périodes de veille que le calcul ne lira plus jamais (DEC-096, DEC-097)
         $purged += PausePurge::run();
+        // Journal du joueur : faits de plus de 90 jours, notifications de plus de 60 jours (0.1b-8B)
+        $purged += Journal::purge();
     }
 } catch (Throwable $ex) {
     $status = 'error';

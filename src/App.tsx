@@ -10,11 +10,14 @@ import AudioToggle from './ui/AudioToggle'
 import AuthPanel from './ui/AuthPanel'
 import StationPanel from './ui/StationPanel'
 import TokenPage from './ui/TokenPage'
+import ReturnReport from './ui/ReturnReport'
+import Inbox from './ui/Inbox'
 import { canUseWebGL } from './utils/webgl'
 import { t } from './i18n/t'
 import { blip, setAmbienceStation } from './audio/ambience'
 import { useGame } from './state/useGame'
 import { useFaultSignal } from './state/useFaultSignal'
+import { useJournal } from './state/useJournal'
 import './ui/game.css'
 import './ui/layout.css'
 
@@ -29,6 +32,7 @@ function Game() {
   const [selected, setSelected] = useState<string | null>(null)
   const [fading, setFading] = useState(false)
   const game = useGame()
+  const journal = useJournal(game.phase === 'ready')
   // DEC-085 : son et titre de l'onglet suivent la station du joueur, même pendant l'aperçu de la station de guilde
   useFaultSignal(game.phase === 'ready' ? game.state : null)
 
@@ -107,7 +111,17 @@ function Game() {
             onExtract={() => void game.act('extract')}
             onRefresh={() => void game.refresh()}
             onLogout={() => void game.logout()}
-          />
+            report={journal.report && <ReturnReport report={journal.report} onAck={() => void journal.ackReport()} />}
+          >
+            {journal.inbox && (
+              <Inbox
+                data={journal.inbox}
+                onRead={(ids) => void journal.markRead(ids)}
+                onReadAll={() => void journal.markAllRead()}
+                onMute={(mute) => void journal.setMute(mute)}
+              />
+            )}
+          </StationPanel>
         )}
       </div>
     </div>

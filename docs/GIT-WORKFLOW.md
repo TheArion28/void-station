@@ -85,6 +85,19 @@ Un faux positif se déclare dans `.pushcheck-ignore` (une exception justifiée, 
 2. Retirer ensuite la valeur du code par un nouveau commit.
 3. Ne réécrire l'historique publié qu'en dernier recours, et seulement après le point 1 : les copies déjà faites ne disparaissent pas.
 
+## Livrer un lot sur les serveurs (depuis 0.1b-8B)
+
+1. **Poste** : appliquer le lot et compiler le front s'il a changé (`npm run build`, puis copier `dist\assets` et `dist\index.html` vers `server\public`).
+2. **Poste** : `node tools/preparer-lot.mjs NOM`.
+   - Il retient tout ce qui, sous `server/`, diffère de `refs/deployed/prod`, dans un ordre sûr.
+   - Il produit `lot-NOM.tar` et `lot-NOM.sha256` dans `Téléchargements\void-lots`.
+3. **WinSCP** : envoyer les deux fichiers dans `/home/admddurand/lot/`. L'archive part en mode **Binaire**.
+4. **web-vm-01, root** : base d'abord (`bin/migrate.sh`, `bin/apply-grants.sh`), puis le code.
+   - D'abord `bin/deploy-lot.sh …/lot-NOM.tar …/lot-NOM.sha256 --dry-run`, puis la même commande sans `--dry-run`.
+   - Le script vérifie, sauvegarde, installe, contrôle, et affiche la commande de retour arrière.
+5. **web-vm-01, root** : `bash <(sed 's/\r$//' /var/www/voidstation.shendow.fr/database/tests/run-all.sh)`.
+6. **Poste** : commit, étiquette annotée, `git push origin main --follow-tags`, puis `git update-ref refs/deployed/prod HEAD`.
+
 ## Limites
 
 - Le contrôle repose sur des motifs : il ne remplace pas un outil dédié (par exemple gitleaks) avant d'ouvrir le dépôt au public.

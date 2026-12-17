@@ -90,3 +90,21 @@
 .hud-value.warn { color: #ffb347; }
 .card-warn { margin: 6px 0; padding: 6px 8px; color: #ffe2b8; background: rgba(255, 179, 71, 0.1); border-left: 3px solid #ffb347; border-radius: 3px; }
 .card-warn p { margin: 2px 0; }
+
+/* 0.1b-8B : rapport de retour et journal de bord, DANS le panneau de station (aucun bloc flottant ; prototype) */
+.card-report { margin: 6px 0 10px; padding: 6px 8px; background: rgba(79, 209, 197, 0.08); border-left: 3px solid #4fd1c5; border-radius: 3px; }
+.card-report .card-sub { margin-top: 2px; }
+.card-report ul { margin: 4px 0 8px; padding-left: 18px; }
+.inbox { margin-top: 10px; }
+.inbox-list { list-style: none; margin: 6px 0; padding: 0; }
+.inbox-item { display: flex; flex-direction: column; gap: 2px; margin: 4px 0; padding: 4px 8px; border-left: 3px solid #4fd1c5; overflow-wrap: anywhere; }
+.inbox-item.critical { border-left-color: #ff8a80; }
+.inbox-item.important { border-left-color: #ffb347; }
+.inbox-item.read { opacity: 0.6; }
+.inbox-item .link-btn { align-self: flex-start; }
+.inbox-meta { font-size: 11px; opacity: 0.8; }
+.inbox-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.inbox-mute { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+@media (pointer: coarse) {
+  .inbox-mute { min-height: 44px; }
+}

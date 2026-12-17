@@ -41,6 +41,11 @@ foreach ([
     \Hq\Controllers\AuthController::class,
     \App\Services\AlertMailer::class,
     \App\Services\MailTemplates::class,
+    // 0.1b-8B : journal du joueur, inbox et rapport de retour
+    \App\Game\Journal::class,
+    \App\Game\Inbox::class,
+    \App\Game\ReturnReport::class,
+    \App\Http\JournalController::class,
 ] as $class) {
     try {
         if (!class_exists($class)) {

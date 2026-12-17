@@ -4,6 +4,7 @@ declare(strict_types=1);
 use App\Core\Router;
 use App\Http\AccountController;
 use App\Http\AuthController;
+use App\Http\JournalController;
 use App\Http\PageController;
 use App\Http\StationController;
 use App\Http\WalletController;
@@ -31,3 +32,11 @@ Router::get('/api/wallet', [WalletController::class, 'show'], ['throttle:wallet,
 Router::get('/api/station', [StationController::class, 'show'], ['throttle:station,60,60', 'auth']);
 Router::post('/api/station/repair', [StationController::class, 'repair'], ['throttle:action,30,60', 'auth']);
 Router::post('/api/station/extract', [StationController::class, 'extract'], ['throttle:action,30,60', 'auth']);
+
+// Journal du joueur (0.1b-8B) : notifications internes et rapport de retour. Identité = session ; le client n'envoie que
+// des identifiants de notification, un réglage booléen, ou la borne que le serveur lui a donnée.
+Router::get('/api/inbox', [JournalController::class, 'inbox'], ['throttle:inbox,60,60', 'auth']);
+Router::post('/api/inbox/read', [JournalController::class, 'read'], ['throttle:action,30,60', 'auth']);
+Router::post('/api/inbox/prefs', [JournalController::class, 'prefs'], ['throttle:action,30,60', 'auth']);
+Router::get('/api/report', [JournalController::class, 'report'], ['throttle:report,30,60', 'auth']);
+Router::post('/api/report/ack', [JournalController::class, 'ack'], ['throttle:action,30,60', 'auth']);

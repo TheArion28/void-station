@@ -15,6 +15,13 @@ export type Mock = {
     shed: boolean
     verifyToken: string
     calls: string[]
+    // 0.1b-8B : journal du joueur (vide par défaut : les tests antérieurs ne voient aucune différence)
+    report: Json | null
+    until: number
+    acked: number[]
+    notifications: { id: number; kind: string; priority: 'critical' | 'important' | 'info'; params: number[]; at: number; read: boolean; text?: string }[]
+    mute: boolean
+    journalDown: boolean
   }
   fetch: typeof fetch
 }
@@ -23,6 +30,11 @@ export function makeMock(): Mock {
   const state: Mock['state'] = {
     csrf: 'csrf-1', loggedIn: false, username: 'Dorian', metal: 40, relay: 'broken', secondsLeft: 0, extractor: false,
     batteryPercent: 33, faultEndsAt: null, shed: false, verifyToken: 'ab'.repeat(32), calls: [],
+    report: null, until: 1797500000, acked: [], notifications: [], mute: false, journalDown: false,
+  }
+  const inbox = (extra: Json = {}): Json => {
+    const visible = state.notifications.filter((n) => !state.mute || n.priority !== 'info')
+    return { ok: true, items: [...visible].sort((a, b) => b.at - a.at).slice(0, 30), unread: visible.filter((n) => !n.read).length, mute_info: state.mute, ...extra }
   }
   const faultOn = () => state.faultEndsAt !== null && Date.now() < state.faultEndsAt
   const station = (extra: Json = {}): Json => {
@@ -88,6 +100,35 @@ export function makeMock(): Mock {
         if (faultOn() && !state.extractor) return res(409, { ok: false, error: 'fault_active' })
         state.extractor = true
         return res(200, station({ already: false }))
+      case 'GET /api/report':
+        if (!state.loggedIn) return res(401, { error: 'auth' })
+        if (state.journalDown) return res(500, { ok: false, error: 'server_error' })
+        return res(200, { ok: true, report: state.report, until: state.until })
+      case 'POST /api/report/ack':
+        if (!state.loggedIn) return res(401, { error: 'auth' })
+        if (typeof body.until !== 'number' || body.until > state.until) return res(422, { ok: false, error: 'invalid_value' })
+        state.acked.push(body.until)
+        return res(200, { ok: true, acked: body.until })
+      case 'GET /api/inbox':
+        if (!state.loggedIn) return res(401, { error: 'auth' })
+        if (state.journalDown) return res(500, { ok: false, error: 'server_error' })
+        return res(200, inbox())
+      case 'POST /api/inbox/read': {
+        if (!state.loggedIn) return res(401, { error: 'auth' })
+        const ids = Array.isArray(body.ids) ? (body.ids as number[]) : null
+        if ((ids === null) === (body.all !== true)) return res(422, { ok: false, error: 'invalid_value' })
+        let marked = 0
+        for (const n of state.notifications) {
+          const hit = ids ? ids.includes(n.id) : !state.mute || n.priority !== 'info'
+          if (hit && !n.read) { n.read = true; marked++ }
+        }
+        return res(200, inbox({ marked }))
+      }
+      case 'POST /api/inbox/prefs':
+        if (!state.loggedIn) return res(401, { error: 'auth' })
+        if (typeof body.mute_info !== 'boolean') return res(422, { ok: false, error: 'invalid_value' })
+        state.mute = body.mute_info
+        return res(200, inbox())
       case 'POST /api/register':
         if (String(body.password).length < 12) return res(422, { ok: false, errors: { password: 'password_short' } })
         return res(200, { ok: true, message: 'registration_received' })

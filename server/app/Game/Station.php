@@ -25,6 +25,9 @@ use Throwable;
  *   elle constate le contraire. Elle est constatée au moment de la lecture, jamais rétroactive : l'historique enregistré
  *   reste intangible, donc le calcul reste déterministe.
  * - Chaque inscription utilise la clé « ext:<joueur>:<début de fenêtre> » : un même intervalle n'est jamais payé deux fois.
+ * - Journal (0.1b-8B) : les faits (game_events) et notifications sont écrits ICI, sous le verrou de la station, dans la même
+ *   transaction, avec des clés tirées de ce qui s'est passé. Un fait d'extraction reprend la clé de l'écriture du registre :
+ *   la somme des faits d'extraction égale la somme du registre. Une erreur du journal ne bloque jamais la station.
  */
 final class Station
 {
@@ -103,6 +106,9 @@ final class Station
         if ($relay === 'repairing' && $ready !== null && $now >= $ready) {
             Db::exec("UPDATE stations SET relay_state = 'repaired' WHERE user_id = ?", [$userId]);
             $relay = 'repaired';
+            // Journal : à l'instant EXACT de la fin de réparation, pas à celui de la lecture qui la constate
+            Journal::fact($userId, 'relay_repaired', 'relay:' . $ready, $ready);
+            Journal::notify($userId, 'relay_repaired', 'relay:' . $ready, $ready);
         }
 
         // 2. Énergie : batterie réglée jusqu'à maintenant, panne terminée repliée, panne approuvée activée.
@@ -135,7 +141,10 @@ final class Station
                         $newLast = $now;
                     }
                     if ($credit > 0) {
-                        Ledger::apply($userId, $credit, 'extraction', 'ext:' . $userId . ':' . $last, 'station', 'extractor');
+                        $key = 'ext:' . $userId . ':' . $last;
+                        Ledger::apply($userId, $credit, 'extraction', $key, 'station', 'extractor');
+                        // Même clé que l'écriture du registre : un fait par inscription, jamais deux
+                        Journal::fact($userId, 'extraction', $key, $now, [$credit]);
                     }
                     Db::exec('UPDATE stations SET last_extracted_at = FROM_UNIXTIME(?) WHERE user_id = ?', [$newLast, $userId]);
                     $last = $newLast;
@@ -184,7 +193,14 @@ final class Station
         // 5. Veille de l'extracteur : constatée APRÈS l'extraction et l'action (le stock et l'état « lancé » sont à jour).
         //    Ouvre une période si l'extracteur est lancé et le stock plein ; la ferme dans le cas contraire.
         if ($active) {
-            self::syncPause($userId, (int) Ledger::balance($userId) >= $cap, $now, $pauses);
+            self::syncPause($userId, (int) Ledger::balance($userId) >= $cap, $now, $pauses, $cap);
+        }
+        // Délestage de l'extracteur pendant une panne : notifié dès qu'il est constaté, daté de son début exact
+        if ($fault !== null && $active) {
+            $o = EnergyModel::outages((int) $fault['start_battery'], (int) $fault['ff'], (int) $fault['fu'], $now, true, $pauses);
+            if ($o !== []) {
+                Journal::notify($userId, 'shed', 'fault:' . (int) $fault['id'] . ':shed', $o[0][0]);
+            }
         }
         $paused = $active && EnergyModel::inPause($pauses, $now);
 
@@ -269,7 +285,7 @@ final class Station
      * Ouvre ou ferme la période de veille selon que le stock est plein. Met à jour $pauses en mémoire (la période ouverte
      * commence maintenant ; la période fermée se termine maintenant). La station verrouillée par l'appelant sérialise tout.
      */
-    private static function syncPause(int $userId, bool $shouldBePaused, int $now, array &$pauses): void
+    private static function syncPause(int $userId, bool $shouldBePaused, int $now, array &$pauses, int $cap): void
     {
         $open = null;
         foreach ($pauses as $i => $p) {
@@ -280,6 +296,10 @@ final class Station
         if ($shouldBePaused && $open === null) {
             Db::exec('INSERT INTO station_pauses (user_id, paused_from) VALUES (?, FROM_UNIXTIME(?))', [$userId, $now]);
             $pauses[] = [$now, null];
+            // Clé tirée de la période de veille enregistrée, jamais de l'heure de la lecture
+            $key = 'pause:' . (int) Db::pdo()->lastInsertId();
+            Journal::fact($userId, 'storage_full', $key, $now, [$cap]);
+            Journal::notify($userId, 'storage_full', $key, $now, [$cap]);
         } elseif (!$shouldBePaused && $open !== null) {
             Db::exec('UPDATE station_pauses SET paused_until = FROM_UNIXTIME(?) WHERE user_id = ? AND paused_until IS NULL', [$now, $userId]);
             $pauses[$open][1] = $now;
@@ -296,7 +316,7 @@ final class Station
     private static function settleEnergy(int $userId, int $now, bool $active, int &$battery, int &$batAt, array $pauses): ?array
     {
         $rows = Db::all(
-            "SELECT id, duration_min, requested_by, decided_by, UNIX_TIMESTAMP(decided_at) AS decided_ts,
+            "SELECT id, user_id, duration_min, requested_by, decided_by, UNIX_TIMESTAMP(decided_at) AS decided_ts,
                     UNIX_TIMESTAMP(fault_from) AS ff, UNIX_TIMESTAMP(fault_until) AS fu, start_battery
              FROM station_faults WHERE user_id = ? AND status = 'approved' ORDER BY id",
             [$userId]
@@ -319,6 +339,7 @@ final class Station
             $batAt = $fu + intdiv($now - $fu, 60) * 60;
             Db::exec("UPDATE station_faults SET status = 'done' WHERE id = ? AND status = 'approved'", [(int) $current['id']]);
             Db::exec('UPDATE stations SET battery = ?, battery_at = FROM_UNIXTIME(?) WHERE user_id = ?', [$battery, $batAt, $userId]);
+            self::journalFaultEnd($userId, $current, $active, $pauses);
             $current = null;
         }
 
@@ -372,7 +393,37 @@ final class Station
              WHERE id = ? AND status = 'approved' AND fault_from IS NULL",
             [$now, $until, $battery, $id]
         );
-        return $n === 1 ? ['id' => $id, 'ff' => $now, 'fu' => $until, 'start_battery' => $battery] : null;
+        if ($n !== 1) {
+            return null;
+        }
+        $userId = (int) $f['user_id'];
+        Journal::fact($userId, 'fault_started', 'fault:' . $id . ':start', $now, [$id, (int) $f['duration_min']]);
+        Journal::notify($userId, 'fault_started', 'fault:' . $id . ':start', $now, [(int) $f['duration_min']]);
+        return ['id' => $id, 'ff' => $now, 'fu' => $until, 'start_battery' => $battery];
+    }
+
+    /**
+     * Fin de panne constatée : faits « fin de panne » et « délestage » (minutes EXACTES de délestage de l'extracteur, tirées du
+     * même modèle que l'extraction), notifications associées. Datés de la fin exacte de la panne (début du délestage pour la
+     * notification de délestage, si elle n'a pas déjà été déposée pendant la panne).
+     * @param list<array{0:int,1:int|null}> $pauses
+     */
+    private static function journalFaultEnd(int $userId, array $f, bool $active, array $pauses): void
+    {
+        $id = (int) $f['id'];
+        $ff = (int) $f['ff'];
+        $fu = (int) $f['fu'];
+        $outages = EnergyModel::outages((int) $f['start_battery'], $ff, $fu, $fu, $active, $pauses);
+        $shed = 0;
+        foreach ($outages as [$a, $b]) {
+            $shed += max(0, min($b, $fu) - max($a, $ff));
+        }
+        Journal::fact($userId, 'fault_ended', 'fault:' . $id . ':end', $fu, [$id, intdiv($shed, 60)]);
+        if ($shed > 0) {
+            Journal::fact($userId, 'shed', 'fault:' . $id . ':shed', $fu, [intdiv($shed, 60), $shed]);
+            Journal::notify($userId, 'shed', 'fault:' . $id . ':shed', $outages[0][0]);
+        }
+        Journal::notify($userId, 'fault_ended', 'fault:' . $id . ':end', $fu, [intdiv($shed, 60)]);
     }
 
     /**

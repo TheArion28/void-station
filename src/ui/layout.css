@@ -82,6 +82,15 @@
   .ui > .nova { align-self: end; }
 }
 
+/*
+ * 0.1b-8B : écran moyen (721 à 1199 px de large, grille inactive). N.O.V.A., centré, y passe sous le panneau de station,
+ * devenu plus long avec le rapport de retour et le journal de bord. Le panneau s'arrête donc au-dessus de N.O.V.A.
+ * (environ 127 px réservés, plus une marge) et défile. Mesuré sur 721x561, 768x1024, 820x1180, 1024x768, 1180x820.
+ */
+@media (min-width: 721px) and (max-width: 1199px) and (min-height: 561px) {
+  .ui > .side { max-height: calc(100% - 380px); }
+}
+
 /* Écrans tactiles : cibles de 44 px (DEC-092, réellement appliqué cette fois) */
 @media (pointer: coarse) {
   .switch-btn, .module-btn, .audio-btn, .primary-btn { min-height: 44px; }

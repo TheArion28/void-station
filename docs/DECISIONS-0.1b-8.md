@@ -53,3 +53,49 @@ Procédure d'exploitation : `docs/COMPTE-DE-SECOURS.md`.
   - les vues `_header`, `home`, `staff`, et `Labels` ;
   - `MailTemplates`, `cron.php` ;
   - les outils de test `check-load.php` et `hq-test-helper.php`.
+
+## 8B : journal du joueur, notifications internes, rapport de retour (cahier V1.5 9.2 et 9.3)
+
+### Ce qui est livré
+
+- **`game_events`** : les faits constatés par le serveur, écrits par `Station` sous son verrou, dans sa transaction.
+  - Types : extraction, relais réparé, panne commencée, panne terminée, délestage, stock plein.
+  - Clés tirées de ce qui s'est passé : la clé du registre pour une extraction, l'identifiant de la panne ou de la période de veille.
+- **`notifications`** : la boîte de réception du joueur (inbox).
+  - Priorités : panne = critique ; délestage et fin de panne = important ; stock plein et relais réparé = information.
+  - Contenu immuable : seule la date de lecture change.
+- **Rapport de retour** (`GET /api/report`, `POST /api/report/ack`) et **inbox** (`GET /api/inbox`, `POST /api/inbox/read`, `POST /api/inbox/prefs`).
+- **Front** : rapport et « Journal de bord » dans le panneau de station. Textes par identifiant de chaîne, priorité écrite en toutes lettres.
+- **Outils** :
+  - `cli_journal.php` (`cutoff`, `verify`) ;
+  - `tools/preparer-lot.mjs` et `bin/deploy-lot.sh` : livraison en une commande ;
+  - `run-all.sh` : toutes les suites et un tableau récapitulatif.
+
+### Décisions de réalisation
+
+- **DEC-110 : un fait d'extraction reprend la clé et le montant de l'écriture du registre.**
+  - La règle « somme des faits = somme du registre » se vérifie donc **par jointure sur la clé**, et non par comparaison d'heures.
+  - Sans rétro-remplissage, elle ne vaut qu'après la **date de coupure**. Celle-ci est posée une seule fois, après le déploiement du code (`cli_journal.php cutoff`), dans `game_settings`, que le jeu ne peut ni modifier ni supprimer.
+- **DEC-111 : un journal jamais bloquant.**
+  - Une erreur d'écriture est journalisée puis avalée, et un doublon (1062) est ignoré.
+  - Seuls l'interblocage (1213) et l'attente de verrou (1205) sont relancés, car MariaDB a déjà annulé la transaction. `test-15` le prouve avec une vraie attente de verrou.
+- **DEC-112 : le rapport de retour inscrit d'abord l'extraction en attente** (règlement), puis compte les faits jusqu'à une borne prise **avant** ce règlement.
+  - Le métal du rapport inclut donc l'attente, et rien n'est jamais compté deux fois d'un rapport à l'autre.
+  - Sans acquittement, la période commence à la création du compte ou à la date de coupure, la plus récente des deux.
+- **DEC-113 : préférences et acquittement sont deux requêtes séparées**, chacune ne touchant que sa colonne.
+  - Avec des droits par colonne, MariaDB exige pour `INSERT … ON DUPLICATE KEY UPDATE` le droit de modifier `user_id`, la clé, que le jeu n'a pas.
+  - D'où le schéma « `INSERT IGNORE` de la ligne, puis `UPDATE` d'une seule colonne ». L'acquittement est monotone par sa condition `WHERE`.
+- **DEC-114 : le délestage est notifié dès qu'il est constaté**, daté de son début exact. Les minutes exactes sont inscrites à la fin de la panne, tirées du même modèle que l'extraction.
+- **DEC-115 : rapport et journal vivent dans le panneau de station, jamais en bloc flottant.**
+  - Sur écran moyen (721 à 1199 px de large, grille inactive), le panneau s'arrête au-dessus de N.O.V.A. et défile (`layout.css`).
+  - Mesuré sans chevauchement sur 10 tailles d'écran.
+- **DEC-116 : l'inbox est relue toutes les 90 s**, une valeur distincte des rythmes de relecture de la station (5, 15 et 60 s).
+
+### Fichiers
+
+- **Migration et droits** : `014_journal.sql`, `grants/014_journal.sql`, `grants/014_journal_revoke.sql`, `test-grants-014.php`.
+- **Serveur, nouveaux** : `Journal`, `Inbox`, `ReturnReport`, `JournalController`, `cli_journal.php`, `bin/deploy-lot.sh`, `test-15.sh`, `run-all.sh`.
+- **Serveur, modifiés** : `Station` (faits et notifications), `routes.php`, `cron.php` (purge), `check-load.php`.
+- **Front, nouveaux** : `useJournal`, `ReturnReport`, `Inbox`, `journalText`, `test/journal.test.tsx`.
+- **Front, modifiés** : `client.ts`, `StationPanel`, `App`, `fr.game.ts`, `game.css`, `layout.css`, `test/server-mock.ts`.
+- **Outil du poste** : `tools/preparer-lot.mjs`.
