@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { gameMessage } from '../src/ui/Nova'
+import { gameMessage } from '../src/ui/novaMessage'
 import type { StationState } from '../src/api/client'
 
 function state(o: { active?: boolean; shed?: boolean; lighting?: boolean }): StationState {

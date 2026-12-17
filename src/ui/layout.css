@@ -91,6 +91,28 @@
   .ui > .side { max-height: calc(100% - 380px); }
 }
 
+/*
+ * 0.1b-9 : écran moyen (721 à 1199 px, grille inactive). Le HUD et N.O.V.A. restent centrés mais ne dépassent plus sur le
+ * sélecteur de station (à gauche, jusqu'à 240 px) ni sur le bouton audio (en bas à gauche, jusqu'à 106 px) :
+ * ils occupent l'espace libre à droite d'eux (colonne de gauche = 252 px, bas = 118 px). Mesuré sur 721x561, 768x1024, 820x1180.
+ */
+@media (min-width: 721px) and (max-width: 1199px) and (min-height: 561px) {
+  .ui > .hud { left: 252px; right: 12px; width: auto; transform: none; }
+  .ui > .nova { left: 118px; right: 12px; width: auto; transform: none; }
+}
+
+/*
+ * 0.1b-9 : écrans tactiles hors grille. Les boutons font 44 px (voir plus bas) : le sélecteur finit à 108 px et la colonne
+ * des modules à 256 px. On les décale (modules 112, panneau 264) pour qu'ils ne se chevauchent plus.
+ */
+@media (pointer: coarse) and (min-width: 721px) and (min-height: 561px) {
+  .ui > .modules { top: 112px; }
+  .ui > .side { top: 264px; max-height: calc(100% - 332px); }
+}
+@media (pointer: coarse) and (min-width: 721px) and (max-width: 1199px) and (min-height: 561px) {
+  .ui > .side { max-height: calc(100% - 412px); }
+}
+
 /* Écrans tactiles : cibles de 44 px (DEC-092, réellement appliqué cette fois) */
 @media (pointer: coarse) {
   .switch-btn, .module-btn, .audio-btn, .primary-btn { min-height: 44px; }

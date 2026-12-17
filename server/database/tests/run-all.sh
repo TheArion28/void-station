@@ -24,16 +24,16 @@ for a in "$@"; do case "$a" in --avec-secours) SECOURS=1 ;; *) PICK+=("$a") ;; e
 [ "$SECOURS" = 1 ] && SUITES="$SUITES test-14"
 
 OUT=/root/void-db/run-all-$(date -u +%Y%m%d-%H%M%S); mkdir -p "$OUT"; chmod 700 /root/void-db "$OUT"
-TOTAL_KO=0; LINES=()
+TOTAL_KO=0; RECAP=()
 want() { [ "${#PICK[@]}" -eq 0 ] && return 0; local p; for p in "${PICK[@]}"; do [ "$p" = "$1" ] && return 0; done; return 1; }
 record() { # nom fichier
   local res ok ko
   res=$(grep '=== Resultat' "$2" | tail -n 1)
   ok=$(sed -n 's/.*: \([0-9]*\) OK.*/\1/p' <<<"$res"); ko=$(sed -n 's/.*OK, \([0-9]*\) ECHEC.*/\1/p' <<<"$res")
   if [ -z "$res" ]; then
-    LINES+=("$(printf '%-22s %s' "$1" 'AUCUN RESULTAT (arret ?)')"); TOTAL_KO=$((TOTAL_KO + 1))
+    RECAP+=("$(printf '%-22s %s' "$1" 'AUCUN RESULTAT (arret ?)')"); TOTAL_KO=$((TOTAL_KO + 1))
   else
-    LINES+=("$(printf '%-22s %4s OK %4s ECHEC' "$1" "$ok" "$ko")"); TOTAL_KO=$((TOTAL_KO + ko))
+    RECAP+=("$(printf '%-22s %4s OK %4s ECHEC' "$1" "$ok" "$ko")"); TOTAL_KO=$((TOTAL_KO + ko))
   fi
   printf '%-22s %s\n' "$1" "${res:-AUCUN RESULTAT}"
 }
@@ -51,7 +51,7 @@ done
 
 echo
 echo "================ RECAPITULATIF ($(hostname), $(date -u '+%Y-%m-%d %H:%M') UTC)"
-printf '%s\n' "${LINES[@]}"
+printf '%s\n' "${RECAP[@]}"
 if [ "$TOTAL_KO" -eq 0 ]; then
   echo "=== TOUT EST VERT"
 else
