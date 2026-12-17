@@ -8,6 +8,8 @@ declare(strict_types=1);
  *   code <pseudo> [decalage_de_pas]                      -> code TOTP courant du compte (secret lu et dechiffre en base)
  *   codefor <secret_base32> [decalage_de_pas]            -> code TOTP pour un secret donne
  *   audit <n>                                            -> ajoute n entrees au journal (test de concurrence)
+ *   bgshift <minutes>                                    -> TEST SEULEMENT : recule la fenetre ouverte du compte de secours
+ *                                                           de N minutes (comme si le temps avait passe), puis re-scelle
  */
 if (PHP_SAPI !== 'cli') {
     http_response_code(404);
@@ -59,6 +61,22 @@ try {
             for ($i = 0, $n = max(1, min(50, (int) ($argv[2] ?? 1))); $i < $n; $i++) {
                 Audit::record('test.concurrence', 'ok', ['actor' => 'test', 'details' => ['i' => $i]]);
             }
+            echo "OK\n";
+            break;
+        case 'bgshift':
+            $m = max(1, min(240, (int) ($argv[2] ?? 0)));
+            Db::tx(function () use ($m): void {
+                Db::val('SELECT 1 FROM hq_breakglass WHERE id = 1 FOR UPDATE');
+                $n = Db::exec(
+                    "UPDATE hq_breakglass SET opened_at = opened_at - INTERVAL ? MINUTE, expires_at = expires_at - INTERVAL ? MINUTE
+                     WHERE id = 1 AND state = 'open'",
+                    [$m, $m]
+                );
+                if ($n !== 1) {
+                    throw new RuntimeException('aucune_fenetre_ouverte');
+                }
+                (new ReflectionMethod(\Hq\Security\Breakglass::class, 'reseal'))->invoke(null);
+            });
             echo "OK\n";
             break;
         default:

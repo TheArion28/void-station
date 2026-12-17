@@ -12,6 +12,8 @@ use Hq\Labels;
 /** @var int $metal */
 /** @var int $auditSeq */
 /** @var array|null $economy */
+/** @var array|null $breakglass */
+/** @var list<array> $alerts */
 ?>
 <h1>Tableau de bord</h1>
 
@@ -58,6 +60,30 @@ use Hq\Labels;
     </dl>
   </div>
 
+  <div class="card" aria-labelledby="c6">
+    <h2 id="c6">Compte de secours</h2>
+<?php if ($breakglass === null): ?>
+    <p>Non créé. Il se crée et se gère uniquement par la commande SSH (voir COMPTE-DE-SECOURS.md).</p>
+<?php else: ?>
+<?php if ($breakglass['anomalies'] !== []): ?>
+    <p class="alert" role="alert">Scellé altéré : <?= e(implode(' ; ', array_map([Labels::class, 'breakglassAnomaly'], $breakglass['anomalies']))) ?>. Ouverture impossible avant une rotation.</p>
+<?php endif; ?>
+    <dl>
+      <dt>État</dt><dd><?= e(Labels::breakglassState((string) $breakglass['state'])) ?></dd>
+<?php if ($breakglass['live']): ?>
+      <dt>Fermeture automatique</dt><dd><?= e(substr((string) $breakglass['expires_at'], 0, 16)) ?> UTC</dd>
+      <dt>Motif de l’ouverture</dt><dd><?= e((string) $breakglass['open_reason']) ?></dd>
+<?php endif; ?>
+      <dt>Génération du scellé</dt><dd><?= e((string) $breakglass['generation']) ?> (scellé le <?= e(substr((string) $breakglass['sealed_at'], 0, 16)) ?> UTC)</dd>
+<?php if ($breakglass['closed_at'] !== null): ?>
+      <dt>Dernière fermeture</dt><dd><?= e(substr((string) $breakglass['closed_at'], 0, 16)) ?> UTC (<?= e(Labels::breakglassCause((string) $breakglass['close_cause'])) ?>)</dd>
+<?php endif; ?>
+      <dt>Codes de secours restants</dt><dd><?= e((string) $breakglass['codes_left']) ?></dd>
+    </dl>
+<?php endif; ?>
+    <p class="small">Désactivé en permanence. Ouvert uniquement par la commande SSH, 5 à 120 minutes, puis refermé seul.</p>
+  </div>
+
 <?php if ($economy !== null): ?>
   <div class="card" aria-labelledby="c5">
     <h2 id="c5">Registre du métal</h2>
@@ -83,6 +109,23 @@ use Hq\Labels;
 <?php endif; ?>
   </div>
 <?php endif; ?>
+</section>
+
+<section class="card scroll" aria-labelledby="c7">
+  <h2 id="c7">Alertes du HQ (10 dernières)</h2>
+<?php if ($alerts === []): ?>
+  <p>Aucune alerte.</p>
+<?php else: ?>
+  <table>
+    <thead><tr><th scope="col">Date (UTC)</th><th scope="col">Niveau</th><th scope="col">Événement</th><th scope="col">Message</th><th scope="col">E-mail</th></tr></thead>
+    <tbody>
+<?php foreach ($alerts as $a): ?>
+      <tr><td><?= e(substr((string) $a['created_at'], 0, 16)) ?></td><td><?= e(Labels::alertLevel((string) $a['level'])) ?></td><td><?= e(Labels::alertKind((string) $a['kind'])) ?></td><td><?= e((string) $a['message']) ?></td><td><?= e(Labels::alertMail((string) $a['mail_state'])) ?></td></tr>
+<?php endforeach; ?>
+    </tbody>
+  </table>
+<?php endif; ?>
+  <p class="small">Les alertes sont envoyées par e-mail par le jeu (ALERT_EMAIL). Elles ne peuvent être ni modifiées ni supprimées depuis le HQ.</p>
 </section>
 
 <section class="card" aria-labelledby="c4">

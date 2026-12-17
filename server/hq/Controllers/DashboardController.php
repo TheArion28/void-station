@@ -6,6 +6,7 @@ namespace Hq\Controllers;
 use App\Core\Db;
 use App\Core\Req;
 use Hq\Security\Audit;
+use Hq\Security\Breakglass;
 use Hq\Security\EconomyStats;
 use Hq\Security\Rbac;
 use Hq\Security\StaffAuth;
@@ -39,6 +40,9 @@ final class DashboardController
             'metal' => (int) Db::val('SELECT COALESCE(SUM(metal), 0) FROM wallets'),
             'auditSeq' => (int) Db::val('SELECT seq FROM hq_audit_head WHERE id = 1'),
             'economy' => $economy,
+            // Compte de secours : état relu APRÈS la fermeture d'une fenêtre échue (jamais en contradiction avec le bandeau)
+            'breakglass' => Breakglass::summary(),
+            'alerts' => Breakglass::recentAlerts(10),
         ]);
     }
 

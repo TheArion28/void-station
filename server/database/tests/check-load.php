@@ -30,6 +30,17 @@ foreach ([
     \App\Game\FaultRules::class,
     \App\Game\PausePurge::class,
     \App\Game\FaultActivator::class,
+    // 0.1b-8A : compte de secours et alertes
+    \Hq\Security\Breakglass::class,
+    \Hq\Security\StaffAuth::class,
+    \Hq\Security\StaffRepo::class,
+    \Hq\Security\StaffAdmin::class,
+    \Hq\Security\RoleChanges::class,
+    \Hq\Security\Resets::class,
+    \Hq\Security\Invitations::class,
+    \Hq\Controllers\AuthController::class,
+    \App\Services\AlertMailer::class,
+    \App\Services\MailTemplates::class,
 ] as $class) {
     try {
         if (!class_exists($class)) {

@@ -33,6 +33,11 @@ final class RoleChanges
                 [$targetId]
             );
             $to = Db::one('SELECT id, slug, weight FROM hq_roles WHERE id = ?', [$toRoleId]);
+            // Compte de secours : ni depuis ni vers ce grade. Testé AVANT « compte actif » (le compte scellé est désactivé).
+            if (($target !== null && Breakglass::protects((int) $target['id'], (string) $target['role_slug']))
+                || ($to !== null && $to['slug'] === Breakglass::ROLE)) {
+                throw new HqException('bg_protected');
+            }
             if ($weight === null || $target === null || $to === null || $target['status'] !== 'active') {
                 throw new HqException('target_invalid');
             }
@@ -109,6 +114,9 @@ final class RoleChanges
                 return;
             }
 
+            if (Breakglass::protects((int) $t['id'], (string) $t['role_slug']) || $new['slug'] === Breakglass::ROLE) {
+                throw new HqException('bg_protected');
+            }
             if (!Db::val("SELECT 1 FROM hq_staff WHERE id = ? AND status = 'active'", [(int) $q['requested_by']])) {
                 throw new HqException('requester_inactive');
             }

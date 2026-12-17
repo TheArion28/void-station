@@ -49,3 +49,7 @@ $staff = $staff ?? null;
 <?php endif; ?>
 </header>
 <main class="page">
+<?php $bgBanner = $staff !== null ? \Hq\Security\Breakglass::banner() : null; ?>
+<?php if ($bgBanner !== null): ?>
+<p class="alert" role="alert"><strong>COMPTE DE SECOURS OUVERT</strong> : fermeture automatique à <?= e($bgBanner['expires_at']) ?> UTC (dans <?= e((string) $bgBanner['remaining_min']) ?> min). Chaque connexion est journalisée et signalée.</p>
+<?php endif; ?>

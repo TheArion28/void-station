@@ -12,11 +12,11 @@ Legende : OK = fait et teste ; PARTIEL ; NON = a traiter. Aucun point omis n'est
 | B6 Actions critiques | classes A-D definies dans hq_permissions | moteur d'approbation (quatre yeux), step-up, plafonds |
 | B7 Fonctions critiques | aucune n'existe encore | console distante, live editor (a SUPPRIMER ou limiter aux textes non executables), configuration SMTP, impersonation, moderation, economie |
 | B8 Interface | CSRF, limitation de debit, controle de permission, CSP sans inline, contenu hostile echappe, pagination bornee | filtres/recherche valides en liste blanche ; proxy d'apercu (sans objet : aucun apercu) |
-| B9 Supervision | tableau de bord minimal (evenements de securite 24 h, comptes, metal, courriels) | catalogue d'alertes et canaux ; detection de menace interne ; honeytokens ; controle d'integrite des fichiers |
+| B9 Supervision | tableau de bord minimal (evenements de securite 24 h, comptes, metal, courriels) ; alertes du compte de secours (hq_alerts, e-mail par le cron du jeu, 0.1b-8A) | catalogue d'alertes et canaux (au-dela du compte de secours) ; detection de menace interne ; honeytokens ; controle d'integrite des fichiers |
 | B10 Audit | journal chaine et signe, ajout seul, visionneuse paginee, verification d'integrite, consultation journalisee, identifiant de correlation X-Request-Id | copie periodique hors machine ; retention et pseudonymisation des IP (RGPD) ; correlation avec les journaux Apache ; recherche/filtres ; export trace |
 | B11 Secrets | cles separees de la base ; rotation du chiffrement (HQ_ENC_KEY_OLD) | inventaire ; procedure de rotation de HQ_AUDIT_KEY (re-signature) ; sauvegarde des cles hors serveur |
 | B12 Incident | - | bouton rouge (lockdown), runbooks, conservation des preuves |
-| B13 Break-glass | procedure SSH provisoire | compte d'urgence hors ligne, alerte, rotation |
+| B13 Break-glass | compte de secours scelle (0.1b-8A, DEC-055) : commande SSH seulement, 5 a 120 min, fermeture automatique, scelle HMAC, alertes, rotation obligatoire (docs/COMPTE-DE-SECOURS.md) | procedure signee de recuperation du fondateur (docs/HQ-RECUPERATION.md reste provisoire) |
 | B14 Resilience | - | sauvegardes chiffrees testees, copie hors site, RPO/RTO |
 
 Hors module : le crédit de l'extracteur, l'autoban, le test de bascule OPNsense, TLS vers MariaDB (voir le reste a traiter general).

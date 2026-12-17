@@ -23,6 +23,7 @@ use App\Game\AdjustmentApplier;
 use App\Game\FaultActivator;
 use App\Game\PausePurge;
 use App\Game\Reconciliation;
+use App\Services\AlertMailer;
 use App\Services\MailTemplates;
 use App\Services\Mailer;
 use App\Services\Queue;
@@ -43,8 +44,19 @@ $purged = 0;
 $adjApplied = 0;
 $adjFailed = 0;
 $faultsHandled = 0;
+$alerts = 0;
 $recon = null;
 $status = 'ok';
+
+// Alertes du HQ (compte de secours) : mises en file AVANT l'envoi des e-mails, pour partir dans la même minute.
+// Étape indépendante : un incident ici ne bloque ni les e-mails ni le reste.
+try {
+    $al = AlertMailer::run();
+    $alerts = $al['queued'] + $al['skipped'];
+} catch (Throwable $ex) {
+    $status = 'error';
+    Logger::error('alerts_failed', ['err' => $ex->getMessage()]);
+}
 
 try {
     // Tâches restées « en cours » après un arrêt brutal : on les remet en file
@@ -114,11 +126,11 @@ try {
     Logger::error('reconciliation_cron_failed', ['err' => $ex->getMessage()]);
 }
 
-$summary = "mails=$sent echecs=$failed purges=$purged ajust=$adjApplied/$adjFailed pannes=$faultsHandled";
+$summary = "mails=$sent echecs=$failed purges=$purged ajust=$adjApplied/$adjFailed pannes=$faultsHandled alertes=$alerts";
 if ($recon !== null) {
     $summary .= ' rapprochement=' . $recon['status'] . ':' . $recon['anomalies'];
 }
-if ($force || $sent + $failed + $purged + $adjApplied + $adjFailed + $faultsHandled > 0 || $recon !== null || $status === 'error') {
+if ($force || $sent + $failed + $purged + $adjApplied + $adjFailed + $faultsHandled + $alerts > 0 || $recon !== null || $status === 'error') {
     try {
         Db::insert('cron_runs', [
             'task' => 'cron', 'host' => $host, 'started_at' => gmdate('Y-m-d H:i:s', $started),

@@ -47,6 +47,9 @@ use Hq\Labels;
 <?php if ($canDisable && $s['can_disable']): ?>
           <a href="/personnel/<?= e((string) $s['id']) ?>/desactiver">Désactiver</a>
 <?php endif; ?>
+<?php if (!empty($s['bg'])): ?>
+          <span class="muted">Compte de secours : géré uniquement par la commande SSH</span>
+<?php endif; ?>
         </td>
       </tr>
 <?php endforeach; ?>

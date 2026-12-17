@@ -21,7 +21,7 @@ final class Invitations
         JOIN hq_roles r ON r.id = i.role_id
         JOIN hq_staff s ON s.id = i.invited_by AND s.status = 'active'
         JOIN hq_roles ir ON ir.id = s.role_id AND ir.weight > r.weight
-        WHERE i.used_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > UTC_TIMESTAMP()";
+        WHERE i.used_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > UTC_TIMESTAMP() AND r.slug <> '" . Breakglass::ROLE . "'";
 
     /** @return string code en clair (32 caractères base32), à montrer UNE seule fois */
     public static function create(array $actor, string $username, string $email, int $roleId): string
@@ -37,6 +37,9 @@ final class Invitations
         Db::tx(function () use ($actor, $username, $email, $roleId, $hash): void {
             $weight = StaffRepo::weightOf((int) $actor['id']);
             $role = Db::one('SELECT id, slug, weight FROM hq_roles WHERE id = ?', [$roleId]);
+            if ($role !== null && $role['slug'] === Breakglass::ROLE) {
+                throw new HqException('bg_protected');
+            }
             if ($weight === null || $role === null || !StaffRules::outranks($weight, (int) $role['weight'])) {
                 throw new HqException('role_invalid');
             }

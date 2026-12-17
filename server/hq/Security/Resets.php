@@ -49,6 +49,10 @@ final class Resets
                  FROM hq_staff s JOIN hq_roles r ON r.id = s.role_id WHERE s.id = ? FOR UPDATE',
                 [$targetId]
             );
+            // Compte de secours : testé AVANT « compte désactivé » (le compte scellé est désactivé en permanence)
+            if ($t !== null && Breakglass::protects((int) $t['id'], (string) $t['role_slug'])) {
+                throw new HqException('bg_protected');
+            }
             if ($weight === null || $t === null || $t['status'] === 'disabled') {
                 throw new HqException('target_invalid');
             }
@@ -123,6 +127,9 @@ final class Resets
                 return;
             }
 
+            if (Breakglass::protects((int) $t['id'], (string) $t['role_slug'])) {
+                throw new HqException('bg_protected');
+            }
             $reqWeight = StaffRepo::weightOf((int) $q['requested_by']);
             if ($reqWeight === null) {
                 throw new HqException('requester_inactive');

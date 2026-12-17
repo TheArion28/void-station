@@ -94,7 +94,23 @@ final class Labels
         'reset_pending' => 'Une réinitialisation est déjà en attente pour ce compte.',
         'reset_invalid' => 'Réinitialisation invalide, expirée ou déjà utilisée.',
         'fault_open' => 'Une panne est déjà en cours ou demandée pour ce joueur : attendez qu’elle soit terminée.',
+        'bg_protected' => 'Le compte de secours ne se gère que par la commande SSH sur le serveur.',
     ];
+
+    private const BG_STATE = ['sealed' => 'Scellé (prêt à servir)', 'open' => 'OUVERT', 'used' => 'Consommé : rotation nécessaire'];
+    private const BG_CAUSE = ['manual' => 'commande SSH', 'expired' => 'délai écoulé'];
+    private const BG_ANOMALY = [
+        'seal_mac' => 'modification de la base hors procédure', 'role_changed' => 'grade modifié',
+        'staff_not_active' => 'compte inactif pendant la fenêtre', 'staff_active_unexpected' => 'compte actif hors fenêtre',
+        'totp_present' => 'un second facteur TOTP a été ajouté',
+    ];
+    private const ALERT_LEVEL = ['critical' => 'Critique', 'warning' => 'Attention', 'info' => 'Information'];
+    private const ALERT_KIND = [
+        'bg_create' => 'Compte de secours créé', 'bg_rotate' => 'Compte de secours re-scellé', 'bg_open' => 'Compte de secours ouvert',
+        'bg_login' => 'Connexion au compte de secours', 'bg_close' => 'Compte de secours refermé',
+        'bg_seal_invalid' => 'Scellé du compte de secours altéré',
+    ];
+    private const ALERT_MAIL = ['pending' => 'en attente', 'queued' => 'mis en file', 'skipped' => 'aucun destinataire'];
 
     public static function status(string $status): string
     {
@@ -139,6 +155,36 @@ final class Labels
     public static function applyResult(?string $code): string
     {
         return $code === null || $code === '' ? '' : (self::APPLY_RESULT[$code] ?? 'Refusé par le jeu');
+    }
+
+    public static function breakglassState(string $state): string
+    {
+        return self::BG_STATE[$state] ?? $state;
+    }
+
+    public static function breakglassCause(string $cause): string
+    {
+        return self::BG_CAUSE[$cause] ?? $cause;
+    }
+
+    public static function breakglassAnomaly(string $code): string
+    {
+        return self::BG_ANOMALY[$code] ?? $code;
+    }
+
+    public static function alertLevel(string $level): string
+    {
+        return self::ALERT_LEVEL[$level] ?? $level;
+    }
+
+    public static function alertKind(string $kind): string
+    {
+        return self::ALERT_KIND[$kind] ?? $kind;
+    }
+
+    public static function alertMail(string $state): string
+    {
+        return self::ALERT_MAIL[$state] ?? $state;
     }
 
     public static function error(string $code): string

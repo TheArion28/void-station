@@ -7,6 +7,7 @@ use App\Core\Req;
 use App\Security\RateLimiter;
 use App\Security\SecurityLog;
 use Hq\Security\Audit;
+use Hq\Security\Breakglass;
 use Hq\Security\HqTotp;
 use Hq\Security\StaffAuth;
 use Hq\View;
@@ -84,6 +85,10 @@ final class AuthController
         Audit::record('staff.login', 'ok', $ctx + ['details' => ['backup_code' => (bool) ($r['backup'] ?? false)]]);
         if (!empty($r['backup'])) {
             Audit::record('staff.backup_code_used', 'ok', $ctx + ['target_type' => 'staff', 'target_id' => (string) $staff['id']]);
+        }
+        if (!empty($r['breakglass'])) {
+            // Alerte stricte : si elle ne peut pas être déposée, aucune session n'est ouverte (jamais de secours silencieux)
+            Breakglass::alert('bg_login', 'Connexion au compte de secours (un code de secours consomme).', (int) $staff['id']);
         }
         StaffAuth::establish($staff['id']);
         redirect('/');

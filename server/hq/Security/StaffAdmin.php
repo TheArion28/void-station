@@ -11,7 +11,8 @@ final class StaffAdmin
     /**
      * Désactivation (classe B). La version de session est incrémentée : toutes les sessions du compte meurent
      * à sa prochaine requête. Impossible sur soi-même, et sur un grade égal ou supérieur (le fondateur est intouchable).
-     * @throws HqException target_invalid | self_forbidden | rank_forbidden | already_disabled
+     * Le compte de secours ne se désactive pas ici (bg_protected) : il est désactivé en permanence hors fenêtre SSH.
+     * @throws HqException bg_protected | target_invalid | self_forbidden | rank_forbidden | already_disabled
      */
     public static function disable(array $actor, int $targetId): void
     {
@@ -22,6 +23,9 @@ final class StaffAdmin
                  FROM hq_staff s JOIN hq_roles r ON r.id = s.role_id WHERE s.id = ? FOR UPDATE',
                 [$targetId]
             );
+            if ($t !== null && Breakglass::protects((int) $t['id'], (string) $t['role_slug'])) {
+                throw new HqException('bg_protected');
+            }
             if ($weight === null || $t === null) {
                 throw new HqException('target_invalid');
             }

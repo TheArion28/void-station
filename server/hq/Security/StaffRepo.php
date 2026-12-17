@@ -24,9 +24,15 @@ final class StaffRepo
         return ($w === null || $w === false) ? null : (int) $w;
     }
 
-    /** Grades attribuables par un compte de ce poids : strictement inférieurs, hors grade exclu. */
+    /**
+     * Grades attribuables par un compte de ce poids : strictement inférieurs, hors grade exclu.
+     * Le grade de secours n'est JAMAIS attribuable depuis le HQ (DEC-055) : il ne se gère que par la commande SSH.
+     */
     public static function assignableRoles(int $weight, ?int $excludeRoleId = null): array
     {
-        return Db::all('SELECT id, slug, name, weight FROM hq_roles WHERE weight < ? AND id <> ? ORDER BY weight DESC', [$weight, $excludeRoleId ?? 0]);
+        return Db::all(
+            'SELECT id, slug, name, weight FROM hq_roles WHERE weight < ? AND id <> ? AND slug <> ? ORDER BY weight DESC',
+            [$weight, $excludeRoleId ?? 0, Breakglass::ROLE]
+        );
     }
 }

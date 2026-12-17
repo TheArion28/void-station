@@ -8,6 +8,7 @@ use App\Core\Req;
 use Hq\Flash;
 use Hq\Labels;
 use Hq\Security\Audit;
+use Hq\Security\Breakglass;
 use Hq\Security\HqException;
 use Hq\Security\Invitations;
 use Hq\Security\Rbac;
@@ -60,13 +61,18 @@ final class StaffController
         $weight = (int) ($me['role_weight'] ?? 0);
 
         $staff = Db::all(
-            'SELECT s.id, s.username, s.email, s.status, s.last_login_at, r.name AS role_name, r.weight AS role_weight
+            'SELECT s.id, s.username, s.email, s.status, s.last_login_at, r.slug AS role_slug, r.name AS role_name, r.weight AS role_weight
              FROM hq_staff s JOIN hq_roles r ON r.id = s.role_id ORDER BY r.weight DESC, s.username'
         );
         foreach ($staff as &$s) {
             $s['can_disable'] = $s['status'] !== 'disabled' && (int) $s['id'] !== (int) $me['id'] && $weight > (int) $s['role_weight'];
             $s['can_role'] = $s['status'] === 'active' && (int) $s['id'] !== (int) $me['id'] && $weight > (int) $s['role_weight'];
             $s['can_reset'] = $s['can_disable'];
+            // Compte de secours : aucune action depuis le HQ, seulement par la commande SSH (DEC-055)
+            $s['bg'] = $s['role_slug'] === Breakglass::ROLE;
+            if ($s['bg']) {
+                $s['can_disable'] = $s['can_role'] = $s['can_reset'] = false;
+            }
         }
         unset($s);
 
@@ -170,6 +176,10 @@ final class StaffController
     {
         $me = self::actor();
         $target = StaffRepo::find((int) $id);
+        if ($target !== null && Breakglass::protects((int) $target['id'], (string) $target['role_slug'])) {
+            Flash::set(Labels::error('bg_protected'));
+            redirect('/personnel');
+        }
         if ($target === null || (int) $target['id'] === (int) $me['id'] || $target['status'] === 'disabled' || (int) $target['role_weight'] >= (int) $me['role_weight']) {
             Flash::set(Labels::error('target_invalid'));
             redirect('/personnel');
@@ -204,6 +214,10 @@ final class StaffController
     {
         $me = self::actor();
         $target = StaffRepo::find((int) $id);
+        if ($target !== null && Breakglass::protects((int) $target['id'], (string) $target['role_slug'])) {
+            Flash::set(Labels::error('bg_protected'));
+            redirect('/personnel');
+        }
         if ($target === null || (int) $target['id'] === (int) $me['id'] || $target['status'] !== 'active' || (int) $target['role_weight'] >= (int) $me['role_weight']) {
             Flash::set(Labels::error('target_invalid'));
             redirect('/personnel');
@@ -291,6 +305,10 @@ final class StaffController
     {
         $me = self::actor();
         $target = StaffRepo::find((int) $id);
+        if ($target !== null && Breakglass::protects((int) $target['id'], (string) $target['role_slug'])) {
+            Flash::set(Labels::error('bg_protected'));
+            redirect('/personnel');
+        }
         if ($target === null || (int) $target['id'] === (int) $me['id'] || $target['status'] === 'disabled' || (int) $target['role_weight'] >= (int) $me['role_weight']) {
             Flash::set(Labels::error('target_invalid'));
             redirect('/personnel');

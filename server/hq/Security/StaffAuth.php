@@ -44,6 +44,8 @@ final class StaffAuth
         if (!is_int($id) || empty($_SESSION['mfa_ok'])) {
             return false;
         }
+        // Compte de secours (DEC-055) : une fenêtre échue est refermée AVANT toute réponse, quel que soit le compte connecté
+        Breakglass::closeIfExpired();
         $row = Db::one(
             'SELECT s.id, s.username, s.email, s.status, s.sess_version, s.last_login_at, r.slug AS role_slug, r.name AS role_name, r.weight AS role_weight
              FROM hq_staff s JOIN hq_roles r ON r.id = s.role_id WHERE s.id = ?',
@@ -55,6 +57,10 @@ final class StaffAuth
         }
         if (!hash_equals((string) ($_SESSION['fp'] ?? ''), self::fingerprint())) {
             self::revoke('device_changed', $id, $row);
+            return false;
+        }
+        if ($row['role_slug'] === Breakglass::ROLE && !Breakglass::isOpenFor((int) $row['id'])) {
+            self::revoke('breakglass_closed', $id, $row);
             return false;
         }
         self::$row = $row;
@@ -98,6 +104,12 @@ final class StaffAuth
         $staff = ['id' => (int) $row['id'], 'username' => (string) $row['username'], 'role' => (string) $row['role_slug']];
         if (!$passwordOk) {
             return ['status' => 'fail', 'reason' => 'bad_password', 'staff' => $staff];
+        }
+        // Compte de secours (DEC-055) : jamais de TOTP ni d'enrôlement ; uniquement pendant une fenêtre ouverte par SSH,
+        // et uniquement avec un code de secours à usage unique. AUCUN autre compte ne passe par cette branche : sans TOTP
+        // confirmé, un compte ordinaire reste refusé (no_mfa), même s'il possède un code de secours valide.
+        if ($row['role_slug'] === Breakglass::ROLE) {
+            return Breakglass::login($staff, $code);
         }
         if ($row['status'] === 'disabled') {
             return ['status' => 'fail', 'reason' => 'disabled', 'staff' => $staff];
