@@ -15,7 +15,7 @@ use Throwable;
 /**
  * API du journal du joueur (0.1b-8B) : notifications internes et rapport de retour.
  * L'identité vient UNIQUEMENT de la session. Le client n'envoie que des identifiants de notification, un réglage booléen,
- * ou la borne d'acquittement que le serveur lui a donnée ; il n'envoie jamais un texte, une durée, un montant ni un solde.
+ * ou une borne que le serveur lui a donnée (acquittement du rapport, max_id de la boîte) ; il n'envoie jamais un texte, une durée, un montant ni un solde.
  */
 final class JournalController
 {
@@ -24,15 +24,21 @@ final class JournalController
         $this->run(fn (int $uid): array => Inbox::list($uid));
     }
 
-    /** Corps : {"ids":[1,2,3]} (50 au plus, ses propres notifications seulement) ou {"all":true}. */
+    /**
+     * Corps : {"ids":[1,2,3]} (50 au plus, ses propres notifications seulement) OU {"upto":N}, la borne max_id que le serveur
+     * a donnée avec la liste (tout marquer lu jusque-là, jamais au-delà). Les deux formes ensemble, ou aucune : refusé.
+     */
     public function read(): void
     {
         $this->run(function (int $uid): array {
-            $all = Req::input('all');
+            $upto = Req::input('upto');
             $ids = Req::input('ids');
-            if ($all === true && $ids === null) {
-                $n = Inbox::markAllRead($uid);
-            } elseif ($all === null && is_array($ids)) {
+            if ($upto !== null && $ids === null) {
+                if (!is_int($upto)) {
+                    throw new GameException('invalid_value');
+                }
+                $n = Inbox::markAllRead($uid, $upto);
+            } elseif ($upto === null && is_array($ids)) {
                 $n = Inbox::markRead($uid, $ids);
             } else {
                 throw new GameException('invalid_value');

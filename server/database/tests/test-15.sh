@@ -245,6 +245,7 @@ mkn $U7 shed important zz-n4 0 200; mkn $U7 fault_ended important zz-n5 12 100
 OTHER=$(sql "SELECT id FROM notifications WHERE user_id=$U4 AND kind='fault_started'")
 req GET /api/inbox
 check "liste : 5 notifications, 5 non lues, la plus recente d'abord, 4 parametres entiers" "200/5/5/fault_ended/[12,0,0,0]" "$CODE/$(jv 'items.#')/$(jv unread)/$(jv items.0.kind)/$(jv items.0.params)"
+check "liste : max_id = plus grand identifiant du joueur (la borne de « tout marquer lu »)" "oui" "$(yn test "$(jv max_id)" = "$(sql "SELECT MAX(id) FROM notifications WHERE user_id=$U7")")"
 check "chaque element : identifiant, type, priorite, date, lu ; aucun texte venant du serveur" "oui/non" \
   "$(yn grep -q '"priority":"important"' $BODY)/$(yn grep -q -i -E '"(text|message|title|body)"' $BODY)"
 N3=$(sql "SELECT id FROM notifications WHERE user_id=$U7 AND dedupe_key='zz-n3'")
@@ -253,18 +254,40 @@ check "marquer lu : sa notification oui, celle d'un autre joueur non" "200/1/4/N
 req POST /api/inbox/read '{"ids":["1"]}'; C1=$CODE
 req POST /api/inbox/read '{"ids":[]}'; C2=$CODE
 req POST /api/inbox/read "{\"ids\":[$(seq -s, 1 51)]}"; C3=$CODE
-req POST /api/inbox/read "{\"ids\":[$N3],\"all\":true}"; C4=$CODE
+req POST /api/inbox/read "{\"ids\":[$N3],\"upto\":1}"; C4=$CODE
 req POST /api/inbox/read '{}'; C5=$CODE
 check "marquer lu : texte, liste vide, plus de 50, les deux formes, rien : refuses (422)" "422/422/422/422/422" "$C1/$C2/$C3/$C4/$C5"
+req POST /api/inbox/read '{"all":true}'; D1=$CODE
+req POST /api/inbox/read '{"upto":"5"}'; D2=$CODE
+req POST /api/inbox/read '{"upto":0}'; D3=$CODE
+req POST /api/inbox/read '{"upto":-1}'; D4=$CODE
+req POST /api/inbox/read '{"upto":1.5}'; D5=$CODE
+req POST /api/inbox/read '{"upto":true}'; D6=$CODE
+check "tout marquer lu : l'ancienne forme all, borne texte, 0, negative, decimale, booleenne : refusees (422)" "422/422/422/422/422/422" "$D1/$D2/$D3/$D4/$D5/$D6"
+check "ces refus n'ont rien marque (4 non lues comme avant)" "4" "$(sql "SELECT COUNT(*) FROM notifications WHERE user_id=$U7 AND read_at IS NULL")"
 req POST /api/inbox/prefs '{"mute_info":true}'
 check "informatives masquees : critiques et importantes toujours visibles (3), non lues (2)" "3/2/non" "$(jv 'items.#')/$(jv unread)/$(yn grep -q '"priority":"info"' $BODY)"
-req POST /api/inbox/read '{"all":true}'
+UPTO=$(jv max_id)
+req POST /api/inbox/read "{\"upto\":$UPTO}"
 check "tout marquer lu, informatives masquees : seules les visibles sont marquees" "200/2/0/2" "$CODE/$(jv marked)/$(jv unread)/$(sql "SELECT COUNT(*) FROM notifications WHERE user_id=$U7 AND priority='info' AND read_at IS NULL")"
 req POST /api/inbox/prefs '{"mute_info":false}'
 check "demasquer : les informatives reapparaissent, non lues, rien n'a ete supprime" "5/2" "$(jv 'items.#')/$(jv unread)"
 for i in $(seq 10 44); do mkn $U7 relay_repaired info "zz-m$i" 0 $((1000 + i)); done
 req GET /api/inbox
 check "liste limitee a 30 elements (40 notifications en base)" "30/40" "$(jv 'items.#')/$(sql "SELECT COUNT(*) FROM notifications WHERE user_id=$U7")"
+# --- 0.1b-8C-bis : « tout marquer lu » ne marque QUE jusqu'a la borne de la liste affichee
+req GET /api/inbox; M0=$(jv max_id); UNREAD0=$(sql "SELECT COUNT(*) FROM notifications WHERE user_id=$U7 AND read_at IS NULL")
+mkn $U7 event_failed important zz-tard1 1 0; mkn $U7 shed important zz-tard2 0 99999
+check "avant l'arrivee tardive : la liste annonce autant de non lues que la base (37)" "37/37" "$(jv unread)/$UNREAD0"
+req POST /api/inbox/read "{\"upto\":$M0}"
+check "tout marquer lu jusqu'a la borne : les 37 d'avant, pas les 2 arrivees apres (meme celle datee d'il y a un jour)" "200/37/2/2" \
+  "$CODE/$(jv marked)/$(jv unread)/$(sql "SELECT COUNT(*) FROM notifications WHERE user_id=$U7 AND dedupe_key IN ('zz-tard1','zz-tard2') AND read_at IS NULL")"
+check "la reponse donne la nouvelle borne et affiche l'arrivee tardive en non lue" "oui/oui" \
+  "$(yn test "$(jv max_id)" -gt "$M0")/$(yn grep -q '"kind":"event_failed"' $BODY)"
+req POST /api/inbox/read "{\"upto\":999999999}"
+check "borne tres grande : marque ses propres notifications seulement, jamais celles d'un autre joueur" "200/2/0/NULL" \
+  "$CODE/$(jv marked)/$(jv unread)/$(sql "SELECT IFNULL(read_at,'NULL') FROM notifications WHERE id=$OTHER")"
+
 COOKIE=""; CSRF=""; req GET /api/inbox; R1=$CODE; req GET /api/report; R2=$CODE
 check "sans session : inbox et rapport refuses (401)" "401/401" "$R1/$R2"
 

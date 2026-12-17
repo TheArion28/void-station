@@ -20,16 +20,22 @@ final class Inbox
         return (int) Db::val('SELECT mute_info FROM notification_prefs WHERE user_id = ?', [$userId]) === 1;
     }
 
-    /** @return array{items: list<array>, unread: int, mute_info: bool} */
+    /**
+     * Liste du joueur : un INSTANTANÉ cohérent. max_id est lu en premier, puis la liste et le compteur ne regardent que
+     * id <= max_id : une notification arrivée pendant la lecture n'est ni affichée ni comptée, et « tout marquer lu »
+     * (borne upto = max_id) ne la marquera pas non plus. Elle apparaît à la lecture suivante.
+     * @return array{items: list<array>, unread: int, mute_info: bool, max_id: int}
+     */
     public static function list(int $userId): array
     {
         $mute = self::muted($userId);
         $filter = $mute ? " AND priority <> 'info'" : '';
+        $max = (int) Db::val('SELECT IFNULL(MAX(id), 0) FROM notifications WHERE user_id = ?', [$userId]);
         $items = [];
         foreach (Db::all(
             'SELECT id, kind, priority, p1, p2, p3, p4, UNIX_TIMESTAMP(created_at) AS at, read_at IS NOT NULL AS is_read
-             FROM notifications WHERE user_id = ?' . $filter . ' ORDER BY created_at DESC, id DESC LIMIT ' . self::LIST_MAX,
-            [$userId]
+             FROM notifications WHERE user_id = ? AND id <= ?' . $filter . ' ORDER BY created_at DESC, id DESC LIMIT ' . self::LIST_MAX,
+            [$userId, $max]
         ) as $r) {
             $items[] = [
                 'id' => (int) $r['id'], 'kind' => (string) $r['kind'], 'priority' => (string) $r['priority'],
@@ -37,8 +43,8 @@ final class Inbox
                 'at' => (int) $r['at'], 'read' => (int) $r['is_read'] === 1,
             ];
         }
-        $unread = (int) Db::val('SELECT COUNT(*) FROM notifications WHERE user_id = ? AND read_at IS NULL' . $filter, [$userId]);
-        return ['items' => $items, 'unread' => $unread, 'mute_info' => $mute];
+        $unread = (int) Db::val('SELECT COUNT(*) FROM notifications WHERE user_id = ? AND id <= ? AND read_at IS NULL' . $filter, [$userId, $max]);
+        return ['items' => $items, 'unread' => $unread, 'mute_info' => $mute, 'max_id' => $max];
     }
 
     /**
@@ -65,11 +71,21 @@ final class Inbox
         );
     }
 
-    /** Tout marquer lu, hors informatives masquées (elles restent non lues, et visibles si on les réaffiche). */
-    public static function markAllRead(int $userId): int
+    /**
+     * Tout marquer lu JUSQU'À une borne : seules les notifications dont l'identifiant est <= $upto (le max_id de la liste que le
+     * joueur a sous les yeux). Une notification arrivée depuis reste non lue. Hors informatives masquées (elles restent non lues,
+     * et visibles si on les réaffiche). @throws GameException invalid_value si la borne n'est pas un entier >= 1
+     */
+    public static function markAllRead(int $userId, int $upto): int
     {
+        if ($upto < 1) {
+            throw new GameException('invalid_value');
+        }
         $filter = self::muted($userId) ? " AND priority <> 'info'" : '';
-        return Db::exec('UPDATE notifications SET read_at = UTC_TIMESTAMP() WHERE user_id = ? AND read_at IS NULL' . $filter, [$userId]);
+        return Db::exec(
+            'UPDATE notifications SET read_at = UTC_TIMESTAMP() WHERE user_id = ? AND id <= ? AND read_at IS NULL' . $filter,
+            [$userId, $upto]
+        );
     }
 
     /**

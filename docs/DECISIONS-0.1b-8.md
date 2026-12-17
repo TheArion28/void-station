@@ -141,3 +141,28 @@ Procédure d'exploitation : `docs/COMPTE-DE-SECOURS.md`.
 - **Serveur, modifiés** : `Station` (crochets de l'événement), `Ledger` (motifs), `hq/Labels.php`, `ReturnReport`, `routes.php`, `cron.php`, `cli_journal.php` (`verify`), `check-load.php`, `run-all.sh`, `station-cli.php`, `bin/deploy-lot.sh`.
 - **Front, nouveaux** : `useEvent`, `Calibration`, `Countdown`, `test/event.test.tsx`.
 - **Front, modifiés** : `client.ts`, `App`, `StationPanel`, `useGame`, `journalText`, `errors.ts`, `fr.game.ts`, `game.css`, `test/server-mock.ts`.
+
+## 8C-bis : le journal suit l'événement, « tout marquer comme lu » ne marque que ce qui a été vu
+
+Constaté sur le serveur de production après 8C : à la fin d'un événement (échec par essais épuisés), le message de fin était bien créé côté serveur (notification `event:28:end`), mais la boîte affichée n'en montrait que 2 sur 3. Le front ne relisait la boîte qu'à l'arrivée sur la page puis toutes les 90 s. Un clic sur « Tout marquer comme lu » a alors marqué lu, côté serveur, un message que l'écran n'avait pas encore montré (comportement hérité de 8B : `{"all":true}`).
+
+### Décisions de réalisation
+
+- **DEC-127 : la boîte est relue quand l'événement s'ouvre ou se ferme.** Le signal est celui que `useEvent` détecte déjà (le résumé `event.open` de la station, relu à 5, 15 ou 60 s ou renvoyé par l'essai). Aucun minuteur de plus (test « aucun nouveau minuteur » inchangé). Un état pas encore connu (`undefined`) n'est pas un changement : l'arrivée sur la station reste à **une seule** lecture de la boîte (test dédié).
+- **DEC-128 : « tout marquer comme lu » devient « marquer lu jusqu'à une borne ».** `GET /api/inbox` renvoie `max_id`, le plus grand identifiant de l'instantané renvoyé ; `POST /api/inbox/read` accepte `{"ids":[…]}` **ou** `{"upto":N}` (entier ≥ 1), jamais les deux, jamais l'ancienne forme `{"all":true}` (422). Le serveur ne marque que `id <= upto`. Un message arrivé depuis reste non lu, **même si sa date est ancienne** (la borne porte sur l'identifiant, pas sur la date).
+- **DEC-129 : la liste est un instantané cohérent.** `max_id` est lu en premier ; la liste et le compteur de non lues ne regardent que `id <= max_id`. Une notification insérée pendant la lecture n'est ni affichée ni comptée ni marquée par une borne : elle apparaît à la lecture suivante. Limite connue : cette cohérence **n'est pas testée en concurrence** (les tests n'ont qu'un client à la fois) ; elle est établie par la lecture du code, et le cas « arrivée après la liste » est testé.
+- **Pas de migration, pas de nouveau droit** : la colonne `read_at` était déjà modifiable par le jeu.
+- **Compatibilité** : une page restée ouverte avant le déploiement enverrait encore `{"all":true}` et recevrait un refus (422) au clic sur « Tout marquer comme lu » ; un rechargement de la page suffit. Choix assumé : une seule forme, plutôt qu'une branche de compatibilité à retirer plus tard.
+
+### Preuves (banc de développement, pas le serveur de production)
+
+- `test-15` : 57 OK (50 avant, 7 contrôles ajoutés). Le nouveau test a d'abord été joué sur l'ancien code serveur : **11 écarts** (donc il détecte). Mutations serveur : 6 détectées (borne ignorée, portée utilisateur, borne texte acceptée, garde `< 1` retirée, `max_id` à 0, erreur de syntaxe = arrêt net). Une septième mutation (« l'ancienne forme `all` acceptée ») était équivalente telle que je l'avais écrite ; le refus de `all` est prouvé par l'échec sur l'ancien code.
+- Front : 48 tests (45 + 3). Mutations : 5 sur 5 détectées après l'ajout du test de lecture unique (la mutation « garde de l'état inconnu retirée » n'était pas détectée avant lui).
+- Régression complète : toutes les autres suites identiques à leurs chiffres d'avant ; les 13 échecs du banc ont exactement les mêmes libellés qu'avant (VM2 et cache Apache absents du banc).
+- Défauts connus et inchangés : les deux défauts de mise en page de 8B, l'erreur de lint de `Nova.tsx`.
+
+### Fichiers
+
+- **Serveur** : `app/Game/Inbox.php`, `app/Http/JournalController.php`, `database/tests/test-15.sh`.
+- **Front** : `src/api/client.ts`, `src/state/useJournal.ts`, `src/App.tsx`, `test/server-mock.ts`, `test/event.test.tsx`.
+- **Construction** : `server/public/index.html` et deux nouveaux fichiers dans `server/public/assets/` (le CSS ne change pas).

@@ -53,7 +53,8 @@ export type CalibrateResponse = {
 // Journal du joueur (0.1b-8B). Le serveur ne fournit que des types et des entiers : le texte est choisi par le front.
 export type Priority = 'critical' | 'important' | 'info'
 export type InboxItem = { id: number; kind: string; priority: Priority; params: number[]; at: number; read: boolean }
-export type InboxData = { items: InboxItem[]; unread: number; mute_info: boolean }
+// max_id : la borne de la liste affichée (le serveur la donne) ; « tout marquer comme lu » la renvoie, jamais un « tout »
+export type InboxData = { items: InboxItem[]; unread: number; mute_info: boolean; max_id: number }
 export type ReturnReportData = {
   away_seconds: number
   metal: number
@@ -156,7 +157,7 @@ export const api = {
   calibrate: (value: number) => post<CalibrateResponse>('/api/event/calibrate', { value }),
   inbox: () => send<InboxData>('GET', '/api/inbox'),
   inboxRead: (ids: number[]) => post<InboxData>('/api/inbox/read', { ids }),
-  inboxReadAll: () => post<InboxData>('/api/inbox/read', { all: true }),
+  inboxReadAll: (upto: number) => post<InboxData>('/api/inbox/read', { upto }),
   inboxMute: (mute: boolean) => post<InboxData>('/api/inbox/prefs', { mute_info: mute }),
   report: () => send<ReportResponse>('GET', '/api/report'),
   reportAck: (until: number) => post<{ acked: number }>('/api/report/ack', { until }),

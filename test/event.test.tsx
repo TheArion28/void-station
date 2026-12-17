@@ -152,6 +152,58 @@ describe('instabilité énergétique et calibration (0.1b-8C)', () => {
     vi.restoreAllMocks()
   })
 
+  it('fin d\'événement : la boîte est relue aussitôt, sans attendre le passage à 90 s', async () => {
+    const mock = setup({
+      event: OPEN(7),
+      notifications: [{ id: 1, kind: 'event_opened', priority: 'important', params: [24, 0, 0, 0], at: 1797500000, read: false }],
+    })
+    const App = await loadApp()
+    const user = userEvent.setup()
+    render(<App />)
+    const box = await screen.findByRole('region', { name: 'Instabilité énergétique' })
+    const journal = await screen.findByRole('region', { name: 'Journal de bord' })
+    await within(journal).findByRole('button', { name: 'Messages : 1 non lus' })
+    const loads = () => mock.state.calls.filter((c) => c === 'GET /api/inbox').length
+    const before = loads()
+    for (const v of [1, 2, 3]) await user.click(await within(box).findByRole('button', { name: `Calibrer sur ${v}` }))
+    // L'échec est visible dans le journal tout de suite : aucun minuteur n'a été avancé
+    await within(journal).findByRole('button', { name: 'Messages : 2 non lus' })
+    expect(loads()).toBe(before + 1)
+  })
+
+  it('arrivée sur la station : la boîte est lue une seule fois (le premier état connu n\'est pas un changement)', async () => {
+    const mock = setup({ notifications: [{ id: 1, kind: 'fault_ended', priority: 'important', params: [12, 0, 0, 0], at: 1797500100, read: false }] })
+    const App = await loadApp()
+    render(<App />)
+    const journal = await screen.findByRole('region', { name: 'Journal de bord' })
+    await within(journal).findByRole('button', { name: 'Messages : 1 non lus' })
+    await screen.findByRole('heading', { name: 'Ma station' })
+    await new Promise((r) => setTimeout(r, 150)) // laisse passer une relecture parasite éventuelle
+    expect(mock.state.calls.filter((c) => c === 'GET /api/inbox')).toHaveLength(1)
+  })
+
+  it('tout marquer comme lu : envoie la borne vue, un message arrivé depuis reste non lu', async () => {
+    const mock = setup({
+      notifications: [
+        { id: 1, kind: 'fault_ended', priority: 'important', params: [12, 0, 0, 0], at: 1797500100, read: false },
+        { id: 2, kind: 'event_opened', priority: 'important', params: [24, 0, 0, 0], at: 1797500200, read: false },
+      ],
+    })
+    const App = await loadApp()
+    const user = userEvent.setup()
+    render(<App />)
+    const journal = await screen.findByRole('region', { name: 'Journal de bord' })
+    await user.click(await within(journal).findByRole('button', { name: 'Messages : 2 non lus' }))
+    // Un message arrive côté serveur APRÈS la liste affichée (l'événement vient de se terminer, par exemple)
+    mock.state.notifications.push({ id: 3, kind: 'event_failed', priority: 'important', params: [1, 0, 0, 0], at: 1797500300, read: false })
+    await user.click(within(journal).getByRole('button', { name: 'Tout marquer comme lu' }))
+    await waitFor(() => expect(mock.state.readBodies).toHaveLength(1))
+    expect(mock.state.readBodies[0]).toEqual({ upto: 2 }) // la borne de la liste vue, jamais « tout »
+    expect(mock.state.notifications.map((n) => n.read)).toEqual([true, true, false])
+    // La réponse du serveur affiche le message arrivé depuis, encore non lu
+    await within(journal).findByRole('button', { name: 'Messages : 1 non lus' })
+  })
+
   it('journal : rapport (résultats seulement) et notifications de l\'événement, textes choisis par le front', async () => {
     setup({
       report: { away_seconds: 3600, metal: 0, relay_repaired: 0, faults: 0, faults_ended: 0, shed_minutes: 0, storage_full: 0, battery_percent: 100, events_opened: 1, events_succeeded: 1, events_failed: 2 },

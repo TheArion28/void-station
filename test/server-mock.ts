@@ -35,6 +35,8 @@ export type Mock = {
     // 0.1b-8C : événement d'instabilité (null par défaut : les tests antérieurs ne voient aucune différence)
     event: MockEvent | null
     eventBodies: Json[]
+    // 0.1b-8C-bis : corps reçus par POST /api/inbox/read (le serveur réel n'accepte que {ids} ou {upto})
+    readBodies: Json[]
   }
   fetch: typeof fetch
 }
@@ -44,7 +46,7 @@ export function makeMock(): Mock {
     csrf: 'csrf-1', loggedIn: false, username: 'Dorian', metal: 40, relay: 'broken', secondsLeft: 0, extractor: false,
     batteryPercent: 33, faultEndsAt: null, shed: false, verifyToken: 'ab'.repeat(32), calls: [],
     report: null, until: 1797500000, acked: [], notifications: [], mute: false, journalDown: false,
-    event: null, eventBodies: [],
+    event: null, eventBodies: [], readBodies: [],
   }
   const hintOf = (v: number, target: number) => (v === target ? 'ok' : v < target ? 'low' : 'high')
   const eventView = (): Json | null => {
@@ -59,9 +61,19 @@ export function makeMock(): Mock {
       bonus: e.bonus, bonus_max: 10, target: open ? null : e.target,
     }
   }
+  // Instantané comme le serveur : max_id est lu d'abord, la liste et le compteur ne regardent que id <= max_id
   const inbox = (extra: Json = {}): Json => {
-    const visible = state.notifications.filter((n) => !state.mute || n.priority !== 'info')
-    return { ok: true, items: [...visible].sort((a, b) => b.at - a.at).slice(0, 30), unread: visible.filter((n) => !n.read).length, mute_info: state.mute, ...extra }
+    const max = state.notifications.reduce((m, n) => Math.max(m, n.id), 0)
+    const visible = state.notifications.filter((n) => n.id <= max && (!state.mute || n.priority !== 'info'))
+    return { ok: true, items: [...visible].sort((a, b) => b.at - a.at).slice(0, 30), unread: visible.filter((n) => !n.read).length, mute_info: state.mute, max_id: max, ...extra }
+  }
+  // Fin d'événement : le serveur crée la notification dans la même transaction que la fermeture
+  const notifyEnd = (success: boolean, attempts: number) => {
+    const id = state.notifications.reduce((m, n) => Math.max(m, n.id), 0) + 1
+    state.notifications.push({
+      id, kind: success ? 'event_succeeded' : 'event_failed', priority: success ? 'info' : 'important',
+      params: [success ? attempts : 1, 0, 0, 0], at: Math.floor(Date.now() / 1000), read: false,
+    })
   }
   const faultOn = () => state.faultEndsAt !== null && Date.now() < state.faultEndsAt
   const station = (extra: Json = {}): Json => {
@@ -151,6 +163,7 @@ export function makeMock(): Mock {
             state.metal += e.bonus
           }
           state.batteryPercent = hint === 'ok' ? 100 : 0
+          notifyEnd(hint === 'ok', e.tries.length)
         }
         return res(200, { ok: true, calibration: { attempt: e.tries.length, hint, closed }, event: eventView(), station: station() })
       }
@@ -169,11 +182,15 @@ export function makeMock(): Mock {
         return res(200, inbox())
       case 'POST /api/inbox/read': {
         if (!state.loggedIn) return res(401, { error: 'auth' })
+        state.readBodies.push(body)
         const ids = Array.isArray(body.ids) ? (body.ids as number[]) : null
-        if ((ids === null) === (body.all !== true)) return res(422, { ok: false, error: 'invalid_value' })
+        const upto = body.upto
+        // Exactement une des deux formes ; la borne est un entier >= 1 (l'ancienne forme {all:true} n'existe plus)
+        if ((ids === null) === (upto === undefined)) return res(422, { ok: false, error: 'invalid_value' })
+        if (ids === null && (typeof upto !== 'number' || !Number.isInteger(upto) || upto < 1)) return res(422, { ok: false, error: 'invalid_value' })
         let marked = 0
         for (const n of state.notifications) {
-          const hit = ids ? ids.includes(n.id) : !state.mute || n.priority !== 'info'
+          const hit = ids ? ids.includes(n.id) : n.id <= (upto as number) && (!state.mute || n.priority !== 'info')
           if (hit && !n.read) { n.read = true; marked++ }
         }
         return res(200, inbox({ marked }))

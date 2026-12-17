@@ -34,7 +34,8 @@ function Game() {
   const [selected, setSelected] = useState<string | null>(null)
   const [fading, setFading] = useState(false)
   const game = useGame()
-  const journal = useJournal(game.phase === 'ready')
+  // L'ouverture ou la fermeture d'un événement crée une notification : la boîte est relue à ce moment-là (useJournal)
+  const journal = useJournal(game.phase === 'ready', game.state?.event?.open)
   const event = useEvent(game.phase === 'ready', game.state?.event, game.applyState, () => void game.refresh())
   // DEC-085 : son et titre de l'onglet suivent la station du joueur, même pendant l'aperçu de la station de guilde
   useFaultSignal(game.phase === 'ready' ? game.state : null)
