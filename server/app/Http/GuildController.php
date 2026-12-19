@@ -44,6 +44,17 @@ final class GuildController
         });
     }
 
+    /** POST /api/guild/donate {"amount": entier, "donation_id": "..."} : le serveur décide du plafond, de la capacité et du solde. */
+    public function donate(): void
+    {
+        $this->run(function (int $uid): array {
+            $station = Station::run($uid, 'guild_donate', ['amount' => Req::input('amount'), 'id' => Req::input('donation_id')]);
+            $donation = $station['donation'] ?? null;
+            unset($station['donation'], $station['already']);
+            return Guild::view($uid) + ['station' => $station, 'donation' => $donation];
+        });
+    }
+
     public function join(): void
     {
         $this->run(function (int $uid): array {
@@ -161,7 +172,7 @@ final class GuildController
                 'guild_name_taken', 'already_in_guild', 'not_in_guild', 'guild_full', 'unknown_player', 'player_in_guild',
                 'already_invited', 'already_requested', 'too_many_requests', 'too_many_invites', 'request_expired',
                 'founder_must_transfer', 'join_closed', 'relay_not_ready', 'insufficient_funds', 'cannot_target_self',
-                'target_not_officer', 'not_a_member' => 409,
+                'target_not_officer', 'not_a_member', 'donation_cap', 'guild_storage_full', 'idempotency_conflict' => 409,
                 default => 500,
             };
             if ($status === 500) {

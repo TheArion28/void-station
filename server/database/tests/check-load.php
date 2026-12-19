@@ -58,6 +58,9 @@ foreach ([
     \App\Game\GuildRules::class,
     \App\Game\Guild::class,
     \App\Http\GuildController::class,
+    // 0.2-2 : CITADEL et dons
+    \App\Game\GuildLedger::class,
+    \App\Game\GuildBank::class,
 ] as $class) {
     try {
         if (!class_exists($class)) {

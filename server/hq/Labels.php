@@ -46,7 +46,7 @@ final class Labels
         'initial_grant' => 'Métal initial', 'repair_relay' => 'Réparation du relais', 'extraction' => 'Extraction',
         'adjustment' => 'Ajustement du personnel',
         'calibration' => 'Calibration (événement d’instabilité)', 'event_bonus' => 'Prime d’événement d’instabilité',
-        'guild_create' => 'Création d’une guilde',
+        'guild_create' => 'Création d’une guilde', 'guild_donation' => 'Don à une guilde',
     ];
     private const ACTOR = ['system' => 'Système', 'player' => 'Joueur', 'staff' => 'Personnel'];
     private const RECON = ['ok' => 'Conforme', 'anomalies' => 'Anomalies', 'error' => 'Erreur'];

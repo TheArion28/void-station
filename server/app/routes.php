@@ -52,6 +52,6 @@ Router::post('/api/event/calibrate', [EventController::class, 'calibrate'], ['th
 // decide du cout (registre signe), de la limite de membres et des droits de chaque role.
 Router::get('/api/guild', [GuildController::class, 'show'], ['throttle:guild,60,60', 'auth']);
 Router::get('/api/guilds', [GuildController::class, 'search'], ['throttle:guildsearch,30,60', 'auth']);
-foreach (['create', 'join', 'request', 'invite', 'answer', 'cancel', 'leave', 'kick', 'role', 'transfer', 'mode'] as $a) {
+foreach (['create', 'join', 'request', 'invite', 'answer', 'cancel', 'leave', 'kick', 'role', 'transfer', 'mode', 'donate'] as $a) {
     Router::post('/api/guild/' . $a, [GuildController::class, $a], ['throttle:action,30,60', 'auth']);
 }

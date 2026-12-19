@@ -42,7 +42,7 @@ final class Station
      */
     public static function run(int $userId, string $action, mixed $arg = null): array
     {
-        if (!in_array($action, ['state', 'repair', 'extract', 'calibrate', 'settle', 'event_open', 'guild_create'], true)) {
+        if (!in_array($action, ['state', 'repair', 'extract', 'calibrate', 'settle', 'event_open', 'guild_create', 'guild_donate'], true)) {
             throw new GameException('invalid_action');
         }
         // Validé AVANT toute lecture ou écriture : une valeur invalide ne coûte rien et ne règle rien
@@ -60,6 +60,11 @@ final class Station
             if (!GuildRules::validMode($arg['mode'] ?? null)) {
                 throw new GameException('invalid_value');
             }
+        }
+        // 0.2-2 : don à la guilde, arg = ['amount' => entier, 'id' => identifiant de requête]
+        if ($action === 'guild_donate'
+            && (!is_array($arg) || !GuildRules::validDonation($arg['amount'] ?? null) || !GuildRules::validDonationId($arg['id'] ?? null))) {
+            throw new GameException('invalid_value');
         }
         self::prepare($userId);
 
@@ -199,6 +204,9 @@ final class Station
                 throw new GameException('relay_not_ready');
             }
             $guild = Guild::createLocked($userId, (string) $arg['name'], (string) $arg['mode']);
+        } elseif ($action === 'guild_donate') {
+            // Extraction déjà inscrite (étape 3) : le stock du joueur est à jour avant le débit
+            $guild = GuildBank::donateLocked($userId, (int) $arg['amount'], (string) $arg['id'], $now);
         } elseif ($action === 'repair') {
             if ($relay === 'broken') {
                 // Lève insufficient_funds : toute la transaction est annulée, rien n'est débité ni modifié
@@ -313,7 +321,7 @@ final class Station
             $out['calibration'] = $calibration;
         }
         if ($guild !== null) {
-            $out['guild_created'] = $guild;
+            $out[$action === 'guild_donate' ? 'donation' : 'guild_created'] = $guild;
         }
         return $out;
     }

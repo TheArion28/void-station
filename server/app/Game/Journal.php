@@ -25,6 +25,8 @@ final class Journal
         'extraction', 'relay_repaired', 'fault_started', 'fault_ended', 'shed', 'storage_full',
         // 0.1b-8C
         'event_opened', 'event_succeeded', 'event_failed', 'calibration', 'event_effect',
+        // 0.2-2 : don a la guilde (v1 = montant, v2 = numero de la guilde ; cle = cle du registre)
+        'guild_donation',
     ];
 
     /** Type de notification -> priorité (liste fermée). */

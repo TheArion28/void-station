@@ -105,5 +105,23 @@ $check('taille : 1 refusee -> 20', 20, R::setting('guild_max_members', 1));
 $check('taille : 50 acceptee', 50, R::setting('guild_max_members', 50));
 $check('reglage inconnu -> 0', 0, R::setting('autre', 5));
 
+// 0.2-2 : dons
+foreach ([1, 50, 100000] as $v) {
+    $check("don accepte : $v", true, R::validDonation($v));
+}
+foreach ([0, -5, 100001, '50', 50.0, null, true] as $v) {
+    $check('don refuse : ' . var_export($v, true), false, R::validDonation($v));
+}
+$check('identifiant de don accepte (uuid)', true, R::validDonationId('3f2a9c1e-8b7d-4e6f-9a01-23456789abcd'));
+foreach (['court', str_repeat('a', 41), 'abc def ghijklmnop', "aaaaaaaaaaaaaaaa'", 'aaaaaaaaaaaaaaa:b'] as $v) {
+    $check('identifiant de don refuse : « ' . $v . ' »', false, R::validDonationId($v));
+}
+$check('identifiant de don refuse : pas un texte', false, R::validDonationId(1234567890123456));
+$check('plafond journalier : 100 par defaut', 100, R::setting('guild_donation_daily_cap', null));
+$check('plafond journalier : 0 refuse -> 100', 100, R::setting('guild_donation_daily_cap', 0));
+$check('plafond journalier : 250 accepte', 250, R::setting('guild_donation_daily_cap', 250));
+$check('stock de guilde : 5000 par defaut', 5000, R::setting('guild_metal_cap', null));
+$check('stock de guilde : 99 refuse -> 5000', 5000, R::setting('guild_metal_cap', 99));
+
 echo '=== Resultat : ' . $ok . ' OK, ' . $ko . " ECHEC\n";
 exit($ko === 0 ? 0 : 1);

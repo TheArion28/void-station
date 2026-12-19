@@ -26,6 +26,9 @@ const GUILD_ERRORS: Record<string, StringId> = {
   cannot_target_self: 'guild.err.self',
   target_not_officer: 'guild.err.not_officer',
   not_a_member: 'guild.err.not_member',
+  donation_cap: 'guild.err.donation_cap',
+  guild_storage_full: 'guild.err.storage_full',
+  idempotency_conflict: 'guild.err.conflict',
 }
 
 export const guildErrorId = (code: string): StringId => GUILD_ERRORS[code] ?? errorId(code)
@@ -79,6 +82,7 @@ export function useGuild(ready: boolean, unread: number | undefined, applyStatio
       let done = false
       if (r.ok) {
         const { station, ...rest } = r.data
+        delete (rest as { donation?: unknown }).donation
         setView(rest)
         if (station) applyStation(station)
         setNotice('guild.done')

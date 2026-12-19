@@ -92,8 +92,20 @@ export type GuildInfo = {
   log: GuildLogEntry[]
   can: GuildAction[]
 }
+// CITADEL (0.2-2) : stock de la guilde et dons. Le client choisit le montant de SON don et un identifiant de requête ; le serveur
+// décide du plafond journalier, de la capacité et du solde. null hors guilde.
+export type CitadelView = {
+  metal: number
+  capacity: number
+  daily_cap: number
+  given_today: number
+  can_give: number
+  contributions: { username: string; total: number }[]
+  recent: { username: string | null; amount: number; at: number }[]
+}
 export type GuildView = {
   guild: GuildInfo | null
+  citadel?: CitadelView | null
   invites: GuildOffer[]
   requests: GuildOffer[]
   settings: { create_cost: number; max_members: number }
@@ -205,6 +217,7 @@ export const api = {
   guildRole: (userId: number, role: 'officer' | 'member') => post<GuildView>('/api/guild/role', { user_id: userId, role }),
   guildTransfer: (userId: number) => post<GuildView>('/api/guild/transfer', { user_id: userId }),
   guildMode: (mode: GuildMode) => post<GuildView>('/api/guild/mode', { mode }),
+  guildDonate: (amount: number, donationId: string) => post<GuildView>('/api/guild/donate', { amount, donation_id: donationId }),
   register: (username: string, email: string, password: string) =>
     post<{ message: string }>('/api/register', { username, email, password }),
   async login(identifier: string, password: string): Promise<ApiResult<Record<string, unknown>>> {

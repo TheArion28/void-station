@@ -21,17 +21,18 @@ use Throwable;
  */
 final class Guild
 {
-    /** @return array{guild_create_cost:int, guild_max_members:int} */
+    /** @return array{guild_create_cost:int, guild_max_members:int, guild_donation_daily_cap:int, guild_metal_cap:int} */
     public static function settings(): array
     {
         $rows = [];
-        foreach (Db::all("SELECT name, int_value FROM game_tunables WHERE name IN ('guild_create_cost', 'guild_max_members')") as $r) {
+        foreach (Db::all('SELECT name, int_value FROM game_tunables WHERE name IN (?, ?, ?, ?)', array_keys(GuildRules::DEFAULTS)) as $r) {
             $rows[(string) $r['name']] = (int) $r['int_value'];
         }
-        return [
-            'guild_create_cost' => GuildRules::setting('guild_create_cost', $rows['guild_create_cost'] ?? null),
-            'guild_max_members' => GuildRules::setting('guild_max_members', $rows['guild_max_members'] ?? null),
-        ];
+        $out = [];
+        foreach (array_keys(GuildRules::DEFAULTS) as $name) {
+            $out[$name] = GuildRules::setting($name, $rows[$name] ?? null);
+        }
+        return $out;
     }
 
     /**
@@ -57,6 +58,7 @@ final class Guild
         }
         $gid = (int) Db::pdo()->lastInsertId();
         self::insertMember($uid, $gid, 'founder');
+        GuildLedger::open($gid); // 0.2-2 : le stock de la CITADEL existe dès la fondation
         self::log($gid, 'created', $uid, null, $mode);
         self::closeOtherPending($uid, null);
         if ($cost > 0) {
@@ -75,6 +77,8 @@ final class Guild
             'invites' => self::pendingFor($uid, 'invite'),
             'requests' => self::pendingFor($uid, 'request'),
             'settings' => ['create_cost' => $s['guild_create_cost'], 'max_members' => $s['guild_max_members']],
+            // 0.2-2 : stock et dons, pour un membre seulement (null hors guilde)
+            'citadel' => null,
         ];
         $m = Db::one(
             "SELECT g.id, g.name, g.join_mode, m.role FROM guild_members m JOIN guilds g ON g.id = m.guild_id
@@ -114,6 +118,7 @@ final class Guild
         ) as $r) {
             $log[] = ['action' => (string) $r['action'], 'actor' => $r['actor'], 'target' => $r['target'], 'detail' => $r['detail'], 'at' => (int) $r['at']];
         }
+        $out['citadel'] = GuildBank::view($uid, $gid);
         $out['guild'] = [
             'id' => $gid, 'name' => (string) $m['name'], 'mode' => (string) $m['join_mode'], 'role' => $role,
             'members' => $members, 'max_members' => $s['guild_max_members'], 'pending' => $pending, 'log' => $log,

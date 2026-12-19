@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
 import { STATION_HOTSPOTS, type StationId } from './stations/types'
-import { buildInfos } from './stations/infos'
+import { buildCitadelInfos, buildInfos } from './stations/infos'
 import Hud from './ui/Hud'
 import Nova from './ui/Nova'
 import StationSwitcher from './ui/StationSwitcher'
@@ -14,6 +14,7 @@ import ReturnReport from './ui/ReturnReport'
 import Inbox from './ui/Inbox'
 import Calibration from './ui/Calibration'
 import GuildPanel from './ui/GuildPanel'
+import CitadelPanel from './ui/CitadelPanel'
 import { canUseWebGL } from './utils/webgl'
 import { t } from './i18n/t'
 import { blip, setAmbienceStation } from './audio/ambience'
@@ -44,9 +45,14 @@ function Game() {
   // DEC-085 : son et titre de l'onglet suivent la station du joueur, même pendant l'aperçu de la station de guilde
   useFaultSignal(game.phase === 'ready' ? game.state : null)
 
-  // Station du joueur (OUTPOST) : valeurs réelles ; station de guilde : aperçu
+  // Station du joueur (OUTPOST) : valeurs réelles. Station de guilde (0.2-2) : valeurs de la guilde pour un membre, sinon aperçu.
   const real = station === 'outpost' ? game.state : null
-  const infos = useMemo(() => buildInfos(real), [real])
+  const gview = game.phase === 'ready' ? guild.view : null
+  const infos = useMemo(() => (station === 'outpost' ? buildInfos(real) : buildCitadelInfos(gview)), [station, real, gview])
+  const citadelHud = gview?.guild && gview.citadel
+    ? { name: gview.guild.name, metal: gview.citadel.metal, capacity: gview.citadel.capacity, members: gview.guild.members.length, max: gview.guild.max_members }
+    : null
+  const onCitadel = station === 'citadel'
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -97,7 +103,7 @@ function Game() {
         <StationSwitcher station={station} disabled={fading} onChange={switchTo} />
         <ModuleList station={station} selected={current} onSelect={select} />
         <AudioToggle />
-        <Hud station={station} game={real} />
+        <Hud station={station} game={real} citadel={citadelHud} />
         <Nova station={station} selected={current} game={real} />
 
         {game.phase === 'loading' && <div className="side card" role="status">{t('game.loading')}</div>}
@@ -108,7 +114,10 @@ function Game() {
             <button type="button" className="primary-btn" onClick={game.reload}>{t('game.retry')}</button>
           </div>
         )}
-        {game.phase === 'ready' && game.state && (
+        {game.phase === 'ready' && game.state && onCitadel && (
+          <CitadelPanel view={guild.view} station={game.state} busy={guild.busy} notice={guild.notice} act={guild.act} onBack={() => switchTo('outpost')} />
+        )}
+        {game.phase === 'ready' && game.state && !onCitadel && (
           <StationPanel
             username={game.username}
             state={game.state}

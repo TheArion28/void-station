@@ -16,7 +16,9 @@ final class GuildRules
 {
     public const MODES = ['open', 'invite', 'request'];
     public const ROLES = ['founder', 'officer', 'member'];
-    public const DEFAULTS = ['guild_create_cost' => 150, 'guild_max_members' => 20];
+    public const DEFAULTS = ['guild_create_cost' => 150, 'guild_max_members' => 20, 'guild_donation_daily_cap' => 100, 'guild_metal_cap' => 5000];
+    /** Plus gros don accepté en une fois (le plafond journalier borne de toute façon le total) */
+    public const MAX_DONATION = 100000;
     public const REQUEST_DAYS = 7;
     /** Demandes en attente qu'un joueur peut avoir envoyées en même temps (anti-spam) */
     public const MAX_OUTGOING_REQUESTS = 5;
@@ -128,7 +130,21 @@ final class GuildRules
         return match ($name) {
             'guild_create_cost' => $v >= 0 && $v <= 100000 ? $v : $default,
             'guild_max_members' => $v >= 2 && $v <= 100 ? $v : $default,
+            'guild_donation_daily_cap' => $v >= 1 && $v <= 100000 ? $v : $default,
+            'guild_metal_cap' => $v >= 100 && $v <= 10000000 ? $v : $default,
             default => $default,
         };
+    }
+
+    /** Montant d'un don : un entier JSON de 1 à MAX_DONATION (pas « 5 », pas 5.0). */
+    public static function validDonation(mixed $amount): bool
+    {
+        return is_int($amount) && $amount >= 1 && $amount <= self::MAX_DONATION;
+    }
+
+    /** Identifiant de don choisi par le client (rejouer la même requête ne donne pas deux fois) : 16 à 40 caractères sûrs. */
+    public static function validDonationId(mixed $id): bool
+    {
+        return is_string($id) && preg_match('/^[A-Za-z0-9-]{16,40}$/', $id) === 1;
     }
 }

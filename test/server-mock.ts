@@ -231,6 +231,17 @@ export function makeMock(): Mock {
         if (next.status !== 200) return res(next.status, { ok: false, ...next.body })
         state.guild.view = next.body
       }
+      if (path === '/api/guild/donate' && !next) {
+        // Comme le serveur : le plafond et le solde sont vérifiés ici, jamais crus du client
+        const c = state.guild.view.citadel as Json
+        const n = body.amount
+        if (typeof n !== 'number' || !Number.isInteger(n) || n < 1 || typeof body.donation_id !== 'string') return res(422, { ok: false, error: 'invalid_value' })
+        if (n > Number(c.can_give)) return res(409, { ok: false, error: 'donation_cap' })
+        if (n > state.metal) return res(409, { ok: false, error: 'insufficient_funds' })
+        state.metal -= n
+        state.guild.view = { ...state.guild.view, citadel: { ...c, metal: Number(c.metal) + n, given_today: Number(c.given_today) + n, can_give: Number(c.can_give) - n } }
+        return res(200, { ok: true, ...state.guild.view, station: station(), donation: { amount: n, replayed: false } })
+      }
       if (path === '/api/guild/create') {
         const cost = Number((state.guild.view.settings as Json).create_cost)
         state.metal -= cost

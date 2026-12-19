@@ -82,12 +82,23 @@ try {
             $guildNoDebit = (int) Db::val(
                 "SELECT COUNT(*) FROM guilds g WHERE g.create_cost > 0 AND (SELECT COUNT(*) FROM ledger_entries l
                    WHERE l.reason = 'guild_create' AND l.ref_type = 'guild' AND l.ref_id = g.id AND l.user_id = g.created_by) <> 1");
+            // 0.2-2 : chaque don debite au joueur a son credit de meme cle et de meme montant au registre de la guilde, et inversement ;
+            // chaque registre de guilde est integre (chaine signee, soldes). Sans borne de date : ces tables ne sont jamais purgees.
+            $donNoCredit = (int) Db::val(
+                "SELECT COUNT(*) FROM ledger_entries l LEFT JOIN guild_ledger_entries e
+                   ON e.idem_key = l.idem_key AND e.guild_id = l.ref_id AND e.actor_id = l.user_id AND e.delta = -l.delta AND e.reason = 'donation'
+                 WHERE l.reason = 'guild_donation' AND e.id IS NULL");
+            $creditNoDon = (int) Db::val(
+                "SELECT COUNT(*) FROM guild_ledger_entries e LEFT JOIN ledger_entries l
+                   ON l.idem_key = e.idem_key AND l.user_id = e.actor_id AND l.reason = 'guild_donation' AND l.delta = -e.delta
+                 WHERE e.reason = 'donation' AND l.id IS NULL");
+            $gl = \App\Game\GuildLedger::verifyAll();
             $ok = $missing === 0 && $orphans === 0 && (int) $l['s'] === (int) $g['s']
                 && $calMissing === 0 && $calOrphans === 0 && $bonusMissing === 0 && $bonusOrphans === 0 && $endMissing === 0
-                && $guildNoRow === 0 && $guildNoDebit === 0;
-            printf("%s depuis %s : registre %d ecriture(s) / %d metal ; faits %d / %d metal ; sans fait %d ; fait sans ecriture %d ; calibrations sans fait %d, fait sans ecriture %d ; primes sans fait %d, fait sans ecriture %d ; evenements clos sans fait de fin %d ; guildes : debit sans guilde %d, guilde sans debit %d\n",
+                && $guildNoRow === 0 && $guildNoDebit === 0 && $donNoCredit === 0 && $creditNoDon === 0 && $gl['bad'] === 0;
+            printf("%s depuis %s : registre %d ecriture(s) / %d metal ; faits %d / %d metal ; sans fait %d ; fait sans ecriture %d ; calibrations sans fait %d, fait sans ecriture %d ; primes sans fait %d, fait sans ecriture %d ; evenements clos sans fait de fin %d ; guildes : debit sans guilde %d, guilde sans debit %d ; dons sans credit %d, credit sans don %d ; registres de guilde %d dont %d en ecart\n",
                 $ok ? 'OK' : 'ECART', $from, $l['n'], $l['s'], $g['n'], $g['s'], $missing, $orphans,
-                $calMissing, $calOrphans, $bonusMissing, $bonusOrphans, $endMissing, $guildNoRow, $guildNoDebit);
+                $calMissing, $calOrphans, $bonusMissing, $bonusOrphans, $endMissing, $guildNoRow, $guildNoDebit, $donNoCredit, $creditNoDon, $gl['guilds'], $gl['bad']);
             exit($ok ? 0 : 1);
         default:
             fwrite(STDERR, "usage : cli_journal.php cutoff | verify\n");

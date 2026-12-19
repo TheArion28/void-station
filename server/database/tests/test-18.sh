@@ -1,5 +1,5 @@
 #!/bin/bash
-# Lot 0.2-1 : fondations des guildes (creation payante, modes d'entree, invitations, demandes, roles, depart, exclusion,
+# Lot 0.2-1 : fondations des guildes (depuis 0.2-2, le nettoyage retire aussi le stock et le registre des guildes de test) (creation payante, modes d'entree, invitations, demandes, roles, depart, exclusion,
 # transmission, dissolution, limite de membres sous acces simultanes, une guilde par joueur, historique, notifications).
 # A lancer en root sur web-vm-01 (PATH avec /usr/sbin, comme apres "su -") :
 #   bash <(sed 's/\r$//' /var/www/voidstation.shendow.fr/database/tests/test-18.sh)
@@ -36,7 +36,9 @@ MAXM=$(sql "SELECT int_value FROM game_tunables WHERE name='guild_max_members'")
 
 TEST_USERS="SELECT id FROM users WHERE username LIKE 'zz\_test\_%'"
 purge() {
-  sql "DELETE FROM guild_log WHERE guild_id IN (SELECT id FROM guilds WHERE created_by IN ($TEST_USERS));
+  sql "DELETE FROM guild_ledger_entries WHERE guild_id IN (SELECT id FROM guilds WHERE created_by IN ($TEST_USERS));
+       DELETE FROM guild_wallets WHERE guild_id IN (SELECT id FROM guilds WHERE created_by IN ($TEST_USERS));
+       DELETE FROM guild_log WHERE guild_id IN (SELECT id FROM guilds WHERE created_by IN ($TEST_USERS));
        DELETE FROM guild_requests WHERE guild_id IN (SELECT id FROM guilds WHERE created_by IN ($TEST_USERS)) OR user_id IN ($TEST_USERS);
        DELETE FROM guild_members WHERE guild_id IN (SELECT id FROM guilds WHERE created_by IN ($TEST_USERS)) OR user_id IN ($TEST_USERS);
        DELETE FROM guilds WHERE created_by IN ($TEST_USERS);

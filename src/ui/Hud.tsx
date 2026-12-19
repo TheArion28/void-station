@@ -34,9 +34,34 @@ const RELAY: Record<StationState['relay']['state'], StringId> = {
   repaired: 'relay.repaired',
 }
 
-/** `game` : état réel de la station du joueur (OUTPOST connecté). Sinon, valeurs de démonstration. */
-export default function Hud({ station, game }: { station: StationId; game: StationState | null }) {
+/** Station de guilde d'un membre (0.2-2) : valeurs réelles de la guilde, jamais celles du joueur. */
+export type CitadelHud = { name: string; metal: number; capacity: number; members: number; max: number }
+
+/**
+ * `game` : état réel de la station du joueur (OUTPOST connecté). Sinon, valeurs de démonstration.
+ * Sur la station de guilde : les valeurs de la guilde pour un membre, sinon un simple « Aperçu » SANS chiffres inventés
+ * (0.2-2 : plus aucune valeur de démonstration qui pourrait passer pour un stock réel).
+ */
+export default function Hud({ station, game, citadel = null }: { station: StationId; game: StationState | null; citadel?: CitadelHud | null }) {
   const title = t(station === 'citadel' ? 'hud.station.citadel' : 'hud.station.outpost')
+
+  if (station === 'citadel') {
+    return (
+      <header className="hud">
+        <div className="hud-title">{citadel ? `${title} · ${citadel.name}` : title}</div>
+        <div className="hud-row">
+          {citadel ? (
+            <>
+              <Gauge label={t('hud.guild.metal')} pct={(citadel.metal / Math.max(1, citadel.capacity)) * 100} text={`${citadel.metal} / ${citadel.capacity}`} />
+              <Item label={t('hud.guild.members')} value={`${citadel.members} / ${citadel.max}`} />
+            </>
+          ) : (
+            <Item label={t('hud.station.citadel')} value={t('hud.preview')} />
+          )}
+        </div>
+      </header>
+    )
+  }
 
   if (game) {
     const { energy, extractor, relay } = game
@@ -81,7 +106,7 @@ export default function Hud({ station, game }: { station: StationId; game: Stati
       <div className="hud-row">
         <Gauge label={t('hud.energy')} pct={100} text="100 %" />
         <Gauge label={t('hud.battery')} pct={100} text="100 %" />
-        <Item label={t(station === 'citadel' ? 'hud.dock' : 'hud.extractor')} value={t(station === 'citadel' ? 'state.free' : 'state.active')} />
+        <Item label={t('hud.extractor')} value={t('state.active')} />
         <Item label={t('hud.lighting')} value={t('state.nominal')} />
       </div>
     </header>
