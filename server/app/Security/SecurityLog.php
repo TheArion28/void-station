@@ -8,7 +8,7 @@ use App\Core\Logger;
 use App\Core\Req;
 use Throwable;
 
-/** Événements de sécurité en base (H15). Remplace Firewall::record de Hytale. Autoban : reste à traiter. */
+/** Événements de sécurité en base (H15). Remplace Firewall::record de Hytale. Autoban : App\Security\IpBan (0.1b-10). */
 final class SecurityLog
 {
     private const TYPES = ['csrf_fail', 'ratelimit', 'login_fail', '2fa_fail', 'forbidden', 'scan_path'];
@@ -27,6 +27,13 @@ final class SecurityLog
             ]);
         } catch (Throwable $ex) {
             Logger::error('security_log_failed', ['type' => $type, 'err' => $ex->getMessage()]);
+            return;
+        }
+        // Blocage automatique : étape séparée. Un incident ici ne change jamais la réponse en cours.
+        try {
+            IpBan::afterEvent(ip_bin());
+        } catch (Throwable $ex) {
+            Logger::error('autoban_failed', ['type' => $type, 'err' => $ex->getMessage()]);
         }
     }
 }

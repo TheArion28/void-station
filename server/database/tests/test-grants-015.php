@@ -128,6 +128,8 @@ if ($hq) {
             $report('contraintes de station_events', false, 'aucun joueur sans evenement ouvert : impossible de tester');
         } else {
             $uid = (int) $uid;
+            // Le joueur choisi peut deja avoir un historique reel (evenements fermes) : on ne compte que ceux de l'essai
+            $closedBefore = (int) Db::val('SELECT COUNT(*) FROM station_events WHERE user_id = ? AND is_open IS NULL', [$uid]);
             $open = fn(int $target = 4, string $origin = 'manual', string $until = '+ INTERVAL 1 DAY', string $kind = 'instability') => Db::exec(
                 "INSERT INTO station_events (user_id, kind, origin, opened_at, expires_at, target)
                  VALUES (?, ?, ?, UTC_TIMESTAMP(), UTC_TIMESTAMP() $until, ?)", [$uid, $kind, $origin, $target]);
@@ -205,7 +207,8 @@ if ($hq) {
             $allow('echec par delai (timeout) accepte avec un effet « echec »', fn() => $upd(
                 "status = 'failed', is_open = NULL, closed_at = UTC_TIMESTAMP(), outcome = 'timeout', effect = 'failure'"));
             $closed = (int) Db::val('SELECT COUNT(*) FROM station_events WHERE user_id = ? AND is_open IS NULL', [$uid]);
-            $report('l\'historique garde les deux evenements fermes', $closed === 2, $closed . ' ferme(s) au lieu de 2');
+            $report('l\'historique garde les deux evenements fermes de l\'essai', $closed - $closedBefore === 2,
+                ($closed - $closedBefore) . ' ferme(s) par l\'essai au lieu de 2 (' . $closedBefore . ' deja present(s))');
         }
     } catch (Throwable $e) {
         $report('essais des contraintes', false, 'interrompus : code ' . $code($e) . ' ' . $msg($e));

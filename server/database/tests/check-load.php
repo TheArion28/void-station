@@ -50,6 +50,10 @@ foreach ([
     \App\Game\InstabilityRules::class,
     \App\Game\Instability::class,
     \App\Http\EventController::class,
+    // 0.1b-10 : securite avant alpha invitee
+    \App\Security\BanRules::class,
+    \App\Security\IpBan::class,
+    \App\Game\AccountPurge::class,
 ] as $class) {
     try {
         if (!class_exists($class)) {

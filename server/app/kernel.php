@@ -30,6 +30,17 @@ if (Req::path() === '/health') {
     json_out(['status' => 'ok', 'profile' => APP_PROFILE]);
 }
 
+// Adresse bloquée (blocage automatique, 0.1b-10) : refus immédiat, avant toute session. Pas d'événement écrit : un flot de requêtes
+// refusées ne remplit pas la table. La sonde /health, plus haut, reste joignable.
+$banLeft = \App\Security\IpBan::secondsLeft(ip_bin());
+if ($banLeft !== null) {
+    http_response_code(403);
+    header('Retry-After: ' . $banLeft);
+    header('Content-Type: text/plain; charset=utf-8');
+    echo 'Acces temporairement bloque';
+    exit;
+}
+
 // Identifiant de corrélation : répété dans la réponse et dans chaque entrée d'audit de la requête
 if (APP_PROFILE === 'hq') {
     header('X-Request-Id: ' . \Hq\Security\Audit::requestId());

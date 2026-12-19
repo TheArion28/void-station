@@ -19,6 +19,7 @@ require BASE_PATH . '/app/bootstrap.php';
 
 use App\Core\Db;
 use App\Core\Logger;
+use App\Game\AccountPurge;
 use App\Game\AdjustmentApplier;
 use App\Game\FaultActivator;
 use App\Game\Instability;
@@ -100,6 +101,16 @@ try {
 } catch (Throwable $ex) {
     $status = 'error';
     Logger::error('cron_failed', ['err' => $ex->getMessage()]);
+}
+
+// Comptes joueurs jamais activés depuis plus de 7 jours (DEC-039, 0.1b-10) : toutes les 10 minutes, étape indépendante
+try {
+    if ($force || (int) date('i') % 10 === 0) {
+        $purged += AccountPurge::run();
+    }
+} catch (Throwable $ex) {
+    $status = 'error';
+    Logger::error('account_purge_failed', ['err' => $ex->getMessage()]);
 }
 
 // Ajustements approuvés par le HQ : étape indépendante, un incident ici ne bloque ni les e-mails ni le rapprochement
