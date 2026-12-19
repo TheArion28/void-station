@@ -36,6 +36,8 @@ final class Journal
         'storage_full' => 'info', 'relay_repaired' => 'info', 'event_succeeded' => 'info', 'event_failed' => 'important',
         // 0.2-1 : guildes (p1 = numero de la guilde)
         'guild_invite' => 'important', 'guild_accepted' => 'important', 'guild_kicked' => 'important', 'guild_request' => 'info',
+        // 0.2-3 : événement de guilde (p1 = numéro de la guilde, p2 = numéro de l'événement)
+        'guild_event_opened' => 'important', 'guild_event_succeeded' => 'info', 'guild_event_failed' => 'important',
     ];
 
     public const EVENTS_DAYS = 90;

@@ -76,7 +76,7 @@ export type ReportResponse = { report: ReturnReportData | null; until: number }
 // ou des identifiants. Chaque action renvoie la vue complète : le front n'invente aucun état.
 export type GuildMode = 'open' | 'invite' | 'request'
 export type GuildRole = 'founder' | 'officer' | 'member'
-export type GuildAction = 'invite' | 'answer' | 'cancel' | 'kick_member' | 'kick_officer' | 'set_role' | 'transfer' | 'set_mode'
+export type GuildAction = 'invite' | 'answer' | 'cancel' | 'kick_member' | 'kick_officer' | 'set_role' | 'transfer' | 'set_mode' | 'install'
 export type GuildMember = { id: number; username: string; role: GuildRole; joined_at: number }
 export type GuildPending = { id: number; kind: 'invite' | 'request'; username: string; expires_in: number }
 export type GuildLogEntry = { action: string; actor: string | null; target: string | null; detail: string | null; at: number }
@@ -103,9 +103,25 @@ export type CitadelView = {
   contributions: { username: string; total: number }[]
   recent: { username: string | null; amount: number; at: number }[]
 }
+// Événement de guilde (0.2-3) : objectif figé à l'ouverture par le serveur ; le client n'envoie aucun corps pour analyser ou installer.
+export type GuildUnlock = 'emblem_reactor' | 'storage_bonus'
+export type GuildEventView = {
+  id?: number
+  status: 'open' | 'succeeded' | 'failed' | null
+  active_snapshot?: number
+  effective_members?: number
+  metal_target?: number
+  analyses_target?: number
+  analyses_done?: number
+  my_analysis?: boolean
+  expires_in?: number
+  closed_at?: number | null
+  unlocks: GuildUnlock[]
+}
 export type GuildView = {
   guild: GuildInfo | null
   citadel?: CitadelView | null
+  event?: GuildEventView | null
   invites: GuildOffer[]
   requests: GuildOffer[]
   settings: { create_cost: number; max_members: number }
@@ -217,6 +233,8 @@ export const api = {
   guildRole: (userId: number, role: 'officer' | 'member') => post<GuildView>('/api/guild/role', { user_id: userId, role }),
   guildTransfer: (userId: number) => post<GuildView>('/api/guild/transfer', { user_id: userId }),
   guildMode: (mode: GuildMode) => post<GuildView>('/api/guild/mode', { mode }),
+  guildAnalyze: () => post<GuildView>('/api/guild/event/analyze'),
+  guildInstall: () => post<GuildView>('/api/guild/event/install'),
   guildDonate: (amount: number, donationId: string) => post<GuildView>('/api/guild/donate', { amount, donation_id: donationId }),
   register: (username: string, email: string, password: string) =>
     post<{ message: string }>('/api/register', { username, email, password }),

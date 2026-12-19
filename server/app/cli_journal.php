@@ -93,12 +93,20 @@ try {
                    ON l.idem_key = e.idem_key AND l.user_id = e.actor_id AND l.reason = 'guild_donation' AND l.delta = -e.delta
                  WHERE e.reason = 'donation' AND l.id IS NULL");
             $gl = \App\Game\GuildLedger::verifyAll();
+            // 0.2-3 : chaque installation du reacteur a consomme exactement l'objectif fige d'un evenement reussi, une seule fois
+            $instNoEvent = (int) Db::val(
+                "SELECT COUNT(*) FROM guild_ledger_entries l LEFT JOIN guild_events e
+                   ON l.idem_key = CONCAT('greactor:', e.id) AND e.guild_id = l.guild_id AND e.status = 'succeeded' AND l.delta = -CAST(e.metal_target AS SIGNED)
+                 WHERE l.reason = 'reactor_install' AND e.id IS NULL");
+            $eventNoInst = (int) Db::val(
+                "SELECT COUNT(*) FROM guild_events e WHERE e.status = 'succeeded' AND (SELECT COUNT(*) FROM guild_ledger_entries l
+                   WHERE l.reason = 'reactor_install' AND l.guild_id = e.guild_id AND l.idem_key = CONCAT('greactor:', e.id)) <> 1");
             $ok = $missing === 0 && $orphans === 0 && (int) $l['s'] === (int) $g['s']
                 && $calMissing === 0 && $calOrphans === 0 && $bonusMissing === 0 && $bonusOrphans === 0 && $endMissing === 0
-                && $guildNoRow === 0 && $guildNoDebit === 0 && $donNoCredit === 0 && $creditNoDon === 0 && $gl['bad'] === 0;
-            printf("%s depuis %s : registre %d ecriture(s) / %d metal ; faits %d / %d metal ; sans fait %d ; fait sans ecriture %d ; calibrations sans fait %d, fait sans ecriture %d ; primes sans fait %d, fait sans ecriture %d ; evenements clos sans fait de fin %d ; guildes : debit sans guilde %d, guilde sans debit %d ; dons sans credit %d, credit sans don %d ; registres de guilde %d dont %d en ecart\n",
+                && $guildNoRow === 0 && $guildNoDebit === 0 && $donNoCredit === 0 && $creditNoDon === 0 && $gl['bad'] === 0 && $instNoEvent === 0 && $eventNoInst === 0;
+            printf("%s depuis %s : registre %d ecriture(s) / %d metal ; faits %d / %d metal ; sans fait %d ; fait sans ecriture %d ; calibrations sans fait %d, fait sans ecriture %d ; primes sans fait %d, fait sans ecriture %d ; evenements clos sans fait de fin %d ; guildes : debit sans guilde %d, guilde sans debit %d ; dons sans credit %d, credit sans don %d ; registres de guilde %d dont %d en ecart ; installations sans evenement %d, evenement reussi sans installation %d\n",
                 $ok ? 'OK' : 'ECART', $from, $l['n'], $l['s'], $g['n'], $g['s'], $missing, $orphans,
-                $calMissing, $calOrphans, $bonusMissing, $bonusOrphans, $endMissing, $guildNoRow, $guildNoDebit, $donNoCredit, $creditNoDon, $gl['guilds'], $gl['bad']);
+                $calMissing, $calOrphans, $bonusMissing, $bonusOrphans, $endMissing, $guildNoRow, $guildNoDebit, $donNoCredit, $creditNoDon, $gl['guilds'], $gl['bad'], $instNoEvent, $eventNoInst);
             exit($ok ? 0 : 1);
         default:
             fwrite(STDERR, "usage : cli_journal.php cutoff | verify\n");

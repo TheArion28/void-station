@@ -123,5 +123,23 @@ $check('plafond journalier : 250 accepte', 250, R::setting('guild_donation_daily
 $check('stock de guilde : 5000 par defaut', 5000, R::setting('guild_metal_cap', null));
 $check('stock de guilde : 99 refuse -> 5000', 5000, R::setting('guild_metal_cap', 99));
 
+// 0.2-3 : objectif du reacteur, fige a l'ouverture (300 + 100 par actif en plus, plafond 20 ; analyses min(actifs, 3))
+foreach ([
+    [0, 1, 300, 1], [1, 1, 300, 1], [2, 2, 400, 2], [3, 3, 500, 3], [5, 5, 700, 3], [20, 20, 2200, 3], [21, 20, 2200, 3], [500, 20, 2200, 3],
+] as [$act, $eff, $metal, $an]) {
+    $check("reacteur : $act actif(s) -> $eff retenu(s), $metal metal, $an analyse(s)", ['effective' => $eff, 'metal' => $metal, 'analyses' => $an],
+        R::reactorTargets($act, 300, 100));
+}
+$check('reacteur : pas nul -> meme objectif quel que soit le nombre', 300, R::reactorTargets(12, 300, 0)['metal']);
+$check('reacteur : actifs negatifs (impossible) -> plancher 1', 1, R::reactorTargets(-3, 300, 100)['effective']);
+$check('installer : fondateur et officier, pas le membre', [true, true, false], [R::can('founder', 'install'), R::can('officer', 'install'), R::can('member', 'install')]);
+foreach (['guild_reactor_base' => 300, 'guild_reactor_step' => 100, 'guild_reactor_days' => 7, 'guild_reactor_min_age_days' => 7,
+          'guild_reactor_retry_hours' => 24, 'guild_reactor_storage_bonus' => 2500] as $n => $d) {
+    $check("reglage $n : $d par defaut", $d, R::setting($n, null));
+}
+$check('duree : 0 jour refuse -> 7', 7, R::setting('guild_reactor_days', 0));
+$check('duree : 61 jours refuse -> 7', 7, R::setting('guild_reactor_days', 61));
+$check('age minimal : 0 accepte (essai)', 0, R::setting('guild_reactor_min_age_days', 0));
+
 echo '=== Resultat : ' . $ok . ' OK, ' . $ko . " ECHEC\n";
 exit($ko === 0 ? 0 : 1);

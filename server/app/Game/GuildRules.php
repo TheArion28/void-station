@@ -16,7 +16,24 @@ final class GuildRules
 {
     public const MODES = ['open', 'invite', 'request'];
     public const ROLES = ['founder', 'officer', 'member'];
-    public const DEFAULTS = ['guild_create_cost' => 150, 'guild_max_members' => 20, 'guild_donation_daily_cap' => 100, 'guild_metal_cap' => 5000];
+    public const DEFAULTS = [
+        'guild_create_cost' => 150, 'guild_max_members' => 20, 'guild_donation_daily_cap' => 100, 'guild_metal_cap' => 5000,
+        // 0.2-3 : restauration du réacteur (décisions du 19/12)
+        'guild_reactor_base' => 300, 'guild_reactor_step' => 100, 'guild_reactor_days' => 7, 'guild_reactor_min_age_days' => 7,
+        'guild_reactor_retry_hours' => 24, 'guild_reactor_storage_bonus' => 2500,
+    ];
+    /** Bornes de chaque réglage (les mêmes que les CHECK de game_tunables) */
+    private const BOUNDS = [
+        'guild_create_cost' => [0, 100000], 'guild_max_members' => [2, 100], 'guild_donation_daily_cap' => [1, 100000],
+        'guild_metal_cap' => [100, 10000000], 'guild_reactor_base' => [1, 1000000], 'guild_reactor_step' => [0, 1000000],
+        'guild_reactor_days' => [1, 60], 'guild_reactor_min_age_days' => [0, 365], 'guild_reactor_retry_hours' => [1, 720],
+        'guild_reactor_storage_bonus' => [0, 10000000],
+    ];
+    /** Membres actifs retenus au plus pour l'objectif (cahier 7.2) */
+    public const REACTOR_MAX_MEMBERS = 20;
+    /** Analyses : une par membre actif retenu, 3 au plus */
+    public const REACTOR_MAX_ANALYSES = 3;
+    public const REACTOR_FORMULA = 'reactor-v1';
     /** Plus gros don accepté en une fois (le plafond journalier borne de toute façon le total) */
     public const MAX_DONATION = 100000;
     public const REQUEST_DAYS = 7;
@@ -31,8 +48,8 @@ final class GuildRules
 
     /** Actions possibles par rôle (table fermée) */
     private const CAN = [
-        'founder' => ['invite', 'answer', 'cancel', 'kick_member', 'kick_officer', 'set_role', 'transfer', 'set_mode'],
-        'officer' => ['invite', 'answer', 'cancel', 'kick_member'],
+        'founder' => ['invite', 'answer', 'cancel', 'kick_member', 'kick_officer', 'set_role', 'transfer', 'set_mode', 'install'],
+        'officer' => ['invite', 'answer', 'cancel', 'kick_member', 'install'],
         'member' => [],
     ];
 
@@ -127,13 +144,8 @@ final class GuildRules
             return $default;
         }
         $v = (int) $value;
-        return match ($name) {
-            'guild_create_cost' => $v >= 0 && $v <= 100000 ? $v : $default,
-            'guild_max_members' => $v >= 2 && $v <= 100 ? $v : $default,
-            'guild_donation_daily_cap' => $v >= 1 && $v <= 100000 ? $v : $default,
-            'guild_metal_cap' => $v >= 100 && $v <= 10000000 ? $v : $default,
-            default => $default,
-        };
+        $b = self::BOUNDS[$name] ?? null;
+        return $b !== null && $v >= $b[0] && $v <= $b[1] ? $v : $default;
     }
 
     /** Montant d'un don : un entier JSON de 1 à MAX_DONATION (pas « 5 », pas 5.0). */
@@ -146,5 +158,16 @@ final class GuildRules
     public static function validDonationId(mixed $id): bool
     {
         return is_string($id) && preg_match('/^[A-Za-z0-9-]{16,40}$/', $id) === 1;
+    }
+
+    /**
+     * Objectif de la restauration du réacteur, figé à l'ouverture (cahier 7.2) :
+     * effective = max(1, min(actifs, 20)) ; métal = base + pas x (effective - 1) ; analyses = min(effective, 3).
+     * @return array{effective:int, metal:int, analyses:int}
+     */
+    public static function reactorTargets(int $active, int $base, int $step): array
+    {
+        $eff = max(1, min($active, self::REACTOR_MAX_MEMBERS));
+        return ['effective' => $eff, 'metal' => $base + $step * ($eff - 1), 'analyses' => min($eff, self::REACTOR_MAX_ANALYSES)];
     }
 }

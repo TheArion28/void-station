@@ -47,6 +47,10 @@ export function itemText(item: InboxItem): string {
     case 'guild_request': return t('inbox.guild_request')
     case 'guild_accepted': return t('inbox.guild_accepted')
     case 'guild_kicked': return t('inbox.guild_kicked')
+    // 0.2-3 : événement de guilde (p1 = guilde, p2 = événement : jamais affichés)
+    case 'guild_event_opened': return t('inbox.guild_event_opened')
+    case 'guild_event_succeeded': return t('inbox.guild_event_succeeded')
+    case 'guild_event_failed': return t('inbox.guild_event_failed')
     default: return t('inbox.unknown')
   }
 }

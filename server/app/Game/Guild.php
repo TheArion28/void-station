@@ -21,11 +21,13 @@ use Throwable;
  */
 final class Guild
 {
-    /** @return array{guild_create_cost:int, guild_max_members:int, guild_donation_daily_cap:int, guild_metal_cap:int} */
+    /** @return array<string,int> tous les réglages des guildes (GuildRules::DEFAULTS), bornés */
     public static function settings(): array
     {
         $rows = [];
-        foreach (Db::all('SELECT name, int_value FROM game_tunables WHERE name IN (?, ?, ?, ?)', array_keys(GuildRules::DEFAULTS)) as $r) {
+        $names = array_keys(GuildRules::DEFAULTS);
+        $marks = implode(', ', array_fill(0, count($names), '?'));
+        foreach (Db::all("SELECT name, int_value FROM game_tunables WHERE name IN ($marks)", $names) as $r) {
             $rows[(string) $r['name']] = (int) $r['int_value'];
         }
         $out = [];
@@ -79,6 +81,8 @@ final class Guild
             'settings' => ['create_cost' => $s['guild_create_cost'], 'max_members' => $s['guild_max_members']],
             // 0.2-2 : stock et dons, pour un membre seulement (null hors guilde)
             'citadel' => null,
+            // 0.2-3 : événement de guilde en cours ou dernier terminé (null hors guilde ou s'il n'y en a jamais eu)
+            'event' => null,
         ];
         $m = Db::one(
             "SELECT g.id, g.name, g.join_mode, m.role FROM guild_members m JOIN guilds g ON g.id = m.guild_id
@@ -119,11 +123,12 @@ final class Guild
             $log[] = ['action' => (string) $r['action'], 'actor' => $r['actor'], 'target' => $r['target'], 'detail' => $r['detail'], 'at' => (int) $r['at']];
         }
         $out['citadel'] = GuildBank::view($uid, $gid);
+        $out['event'] = GuildEvents::view($uid, $gid);
         $out['guild'] = [
             'id' => $gid, 'name' => (string) $m['name'], 'mode' => (string) $m['join_mode'], 'role' => $role,
             'members' => $members, 'max_members' => $s['guild_max_members'], 'pending' => $pending, 'log' => $log,
             'can' => array_values(array_filter(
-                ['invite', 'answer', 'cancel', 'kick_member', 'kick_officer', 'set_role', 'transfer', 'set_mode'],
+                ['invite', 'answer', 'cancel', 'kick_member', 'kick_officer', 'set_role', 'transfer', 'set_mode', 'install'],
                 static fn (string $a): bool => GuildRules::can($role, $a)
             )),
         ];

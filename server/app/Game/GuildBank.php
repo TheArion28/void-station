@@ -50,10 +50,17 @@ final class GuildBank
         }
         GuildLedger::open($gid);
         // Lève guild_storage_full (stock plein) ; puis le débit du joueur lève insufficient_funds : tout est annulé
-        GuildLedger::applyLocked($gid, $amount, 'donation', $key, $uid, $s['guild_metal_cap']);
+        GuildLedger::applyLocked($gid, $amount, 'donation', $key, $uid, self::capacity($gid));
         Ledger::apply($uid, -$amount, 'guild_donation', $key, 'guild', (string) $gid, 'player', $uid);
         Journal::fact($uid, 'guild_donation', $key, $now, [$amount, $gid]);
         return ['amount' => $amount, 'replayed' => false, 'guild_id' => $gid];
+    }
+
+    /** Capacité du stock : réglage général + stock agrandi débloqué par la guilde (0.2-3). */
+    public static function capacity(int $gid): int
+    {
+        $bonus = (int) Db::val("SELECT COALESCE(SUM(value), 0) FROM guild_unlocks WHERE guild_id = ? AND unlock_code = 'storage_bonus'", [$gid]);
+        return Guild::settings()['guild_metal_cap'] + $bonus;
     }
 
     /** Métal donné par le joueur sur les dernières 24 h (registre du joueur, toutes guildes confondues). */
@@ -91,7 +98,7 @@ final class GuildBank
         }
         return [
             'metal' => GuildLedger::balance($gid),
-            'capacity' => $s['guild_metal_cap'],
+            'capacity' => self::capacity($gid),
             'daily_cap' => $s['guild_donation_daily_cap'],
             'given_today' => $given,
             'can_give' => max(0, $s['guild_donation_daily_cap'] - $given),

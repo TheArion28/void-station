@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { api, type ApiResult, type GuildView, type StationState } from '../api/client'
 import { t, tf, type StringId } from '../i18n/t'
+import GuildEventBlock from './GuildEventBlock'
 
 type Props = {
   view: GuildView | null
@@ -100,6 +101,10 @@ export default function CitadelPanel({ view, station, busy, notice, act, onBack 
         )}
       </form>
       {notice && <p className={notice === 'guild.done' ? 'card-ok' : 'card-error'} role={notice === 'guild.done' ? 'status' : 'alert'}>{t(notice)}</p>}
+
+      {view?.event && (
+        <GuildEventBlock event={view.event} stock={c.metal} canInstall={g.can.includes('install')} busy={busy} act={act} />
+      )}
 
       {c.contributions.length > 0 && (
         <>

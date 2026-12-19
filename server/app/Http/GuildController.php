@@ -7,6 +7,7 @@ use App\Core\Logger;
 use App\Core\Req;
 use App\Game\GameException;
 use App\Game\Guild;
+use App\Game\GuildEvents;
 use App\Game\LedgerException;
 use App\Game\Station;
 use App\Security\Auth;
@@ -52,6 +53,24 @@ final class GuildController
             $donation = $station['donation'] ?? null;
             unset($station['donation'], $station['already']);
             return Guild::view($uid) + ['station' => $station, 'donation' => $donation];
+        });
+    }
+
+    /** POST /api/guild/event/analyze {} : une analyse par membre et par événement. */
+    public function analyze(): void
+    {
+        $this->run(function (int $uid): array {
+            GuildEvents::analyze($uid);
+            return Guild::view($uid);
+        });
+    }
+
+    /** POST /api/guild/event/install {} : fondateur ou officier ; le serveur vérifie analyses, stock et échéance. */
+    public function install(): void
+    {
+        $this->run(function (int $uid): array {
+            GuildEvents::install($uid);
+            return Guild::view($uid);
         });
     }
 
@@ -172,7 +191,8 @@ final class GuildController
                 'guild_name_taken', 'already_in_guild', 'not_in_guild', 'guild_full', 'unknown_player', 'player_in_guild',
                 'already_invited', 'already_requested', 'too_many_requests', 'too_many_invites', 'request_expired',
                 'founder_must_transfer', 'join_closed', 'relay_not_ready', 'insufficient_funds', 'cannot_target_self',
-                'target_not_officer', 'not_a_member', 'donation_cap', 'guild_storage_full', 'idempotency_conflict' => 409,
+                'target_not_officer', 'not_a_member', 'donation_cap', 'guild_storage_full', 'idempotency_conflict',
+                'no_guild_event', 'guild_event_expired', 'already_analyzed', 'analyses_missing', 'guild_metal_missing' => 409,
                 default => 500,
             };
             if ($status === 500) {

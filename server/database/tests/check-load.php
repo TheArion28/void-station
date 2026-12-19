@@ -61,6 +61,8 @@ foreach ([
     // 0.2-2 : CITADEL et dons
     \App\Game\GuildLedger::class,
     \App\Game\GuildBank::class,
+    // 0.2-3 : evenement de guilde
+    \App\Game\GuildEvents::class,
 ] as $class) {
     try {
         if (!class_exists($class)) {

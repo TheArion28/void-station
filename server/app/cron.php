@@ -21,6 +21,7 @@ use App\Core\Db;
 use App\Core\Logger;
 use App\Game\AccountPurge;
 use App\Game\Guild;
+use App\Game\GuildEvents;
 use App\Game\AdjustmentApplier;
 use App\Game\FaultActivator;
 use App\Game\Instability;
@@ -112,6 +113,15 @@ try {
 } catch (Throwable $ex) {
     $status = 'error';
     Logger::error('account_purge_failed', ['err' => $ex->getMessage()]);
+}
+
+// 0.2-3 : evenements de guilde : echus -> echec (rien n'est pris), puis ouverture automatique des evenements dus. Etape independante.
+try {
+    GuildEvents::closeExpired();
+    GuildEvents::openDue();
+} catch (Throwable $ex) {
+    $status = 'error';
+    Logger::error('guild_events_failed', ['err' => $ex->getMessage()]);
 }
 
 // 0.2-1 : invitations et demandes de guilde echues (7 jours) passees en « expiree ». Etape independante.

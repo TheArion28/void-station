@@ -55,3 +55,6 @@ Router::get('/api/guilds', [GuildController::class, 'search'], ['throttle:guilds
 foreach (['create', 'join', 'request', 'invite', 'answer', 'cancel', 'leave', 'kick', 'role', 'transfer', 'mode', 'donate'] as $a) {
     Router::post('/api/guild/' . $a, [GuildController::class, $a], ['throttle:action,30,60', 'auth']);
 }
+// 0.2-3 : evenement de guilde (aucun corps : le serveur sait quelle guilde, quel evenement, quel objectif)
+Router::post('/api/guild/event/analyze', [GuildController::class, 'analyze'], ['throttle:action,30,60', 'auth']);
+Router::post('/api/guild/event/install', [GuildController::class, 'install'], ['throttle:action,30,60', 'auth']);

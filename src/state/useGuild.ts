@@ -29,6 +29,11 @@ const GUILD_ERRORS: Record<string, StringId> = {
   donation_cap: 'guild.err.donation_cap',
   guild_storage_full: 'guild.err.storage_full',
   idempotency_conflict: 'guild.err.conflict',
+  no_guild_event: 'guild.err.no_event',
+  guild_event_expired: 'guild.err.event_expired',
+  already_analyzed: 'guild.err.already_analyzed',
+  analyses_missing: 'guild.err.analyses_missing',
+  guild_metal_missing: 'guild.err.metal_missing',
 }
 
 export const guildErrorId = (code: string): StringId => GUILD_ERRORS[code] ?? errorId(code)
