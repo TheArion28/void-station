@@ -119,3 +119,34 @@
   .calib-grid .primary-btn { min-height: 44px; }
   .inbox-mute { min-height: 44px; }
 }
+
+/* Guildes (0.2-1) : prototype lisible, dans le panneau de station (grille de layout.css) */
+.guild { margin-top: 10px; }
+.guild > summary { cursor: pointer; }
+.guild > summary:focus-visible { outline: 2px solid #ffb347; outline-offset: 2px; }
+.guild-h { margin: 10px 0 4px; font-size: 12px; opacity: 0.85; }
+.guild-list { list-style: none; margin: 4px 0 8px; padding: 0; }
+.guild-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 3px 0; overflow-wrap: anywhere; }
+.guild-row { display: flex; align-items: flex-end; gap: 6px; }
+.field select {
+  padding: 6px 8px;
+  font: 14px system-ui, sans-serif;
+  color: #d8fbf7;
+  background: #10141c;
+  border: 1px solid rgba(79, 209, 197, 0.45);
+  border-radius: 5px;
+}
+.small-btn {
+  min-height: 28px;
+  padding: 3px 9px;
+  font: 600 12px system-ui, sans-serif;
+  color: #d8fbf7;
+  background: rgba(79, 209, 197, 0.14);
+  border: 1px solid rgba(79, 209, 197, 0.55);
+  border-radius: 5px;
+  cursor: pointer;
+}
+.small-btn:hover:not(:disabled) { background: rgba(79, 209, 197, 0.28); }
+.small-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.small-btn:focus-visible { outline: 2px solid #ffb347; outline-offset: 2px; }
+@media (pointer: coarse) { .small-btn { min-height: 44px; } }

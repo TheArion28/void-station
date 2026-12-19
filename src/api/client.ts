@@ -72,6 +72,37 @@ export type ReturnReportData = {
 // until : borne fixée par le serveur, renvoyée telle quelle à l'acquittement
 export type ReportResponse = { report: ReturnReportData | null; until: number }
 
+// Guildes (0.2-1). Le serveur décide du coût, de la limite et des droits ; le client n'envoie qu'un nom et un mode, un pseudo
+// ou des identifiants. Chaque action renvoie la vue complète : le front n'invente aucun état.
+export type GuildMode = 'open' | 'invite' | 'request'
+export type GuildRole = 'founder' | 'officer' | 'member'
+export type GuildAction = 'invite' | 'answer' | 'cancel' | 'kick_member' | 'kick_officer' | 'set_role' | 'transfer' | 'set_mode'
+export type GuildMember = { id: number; username: string; role: GuildRole; joined_at: number }
+export type GuildPending = { id: number; kind: 'invite' | 'request'; username: string; expires_in: number }
+export type GuildLogEntry = { action: string; actor: string | null; target: string | null; detail: string | null; at: number }
+export type GuildOffer = { id: number; guild_id: number; guild_name: string; members: number; expires_in: number }
+export type GuildInfo = {
+  id: number
+  name: string
+  mode: GuildMode
+  role: GuildRole
+  members: GuildMember[]
+  max_members: number
+  pending: GuildPending[]
+  log: GuildLogEntry[]
+  can: GuildAction[]
+}
+export type GuildView = {
+  guild: GuildInfo | null
+  invites: GuildOffer[]
+  requests: GuildOffer[]
+  settings: { create_cost: number; max_members: number }
+  // Présente seulement après une création : la station à jour (métal débité par le serveur)
+  station?: StationState
+}
+export type GuildSummary = { id: number; name: string; mode: GuildMode; members: number }
+export type GuildSearch = { guilds: GuildSummary[]; max_members: number }
+
 export type SessionInfo = {
   authenticated: boolean
   username: string | null
@@ -161,6 +192,19 @@ export const api = {
   inboxMute: (mute: boolean) => post<InboxData>('/api/inbox/prefs', { mute_info: mute }),
   report: () => send<ReportResponse>('GET', '/api/report'),
   reportAck: (until: number) => post<{ acked: number }>('/api/report/ack', { until }),
+  guild: () => send<GuildView>('GET', '/api/guild'),
+  guildSearch: (q: string) => send<GuildSearch>('GET', '/api/guilds?q=' + encodeURIComponent(q)),
+  guildCreate: (name: string, mode: GuildMode) => post<GuildView>('/api/guild/create', { name, mode }),
+  guildJoin: (guildId: number) => post<GuildView>('/api/guild/join', { guild_id: guildId }),
+  guildRequest: (guildId: number) => post<GuildView>('/api/guild/request', { guild_id: guildId }),
+  guildInvite: (username: string) => post<GuildView>('/api/guild/invite', { username }),
+  guildAnswer: (requestId: number, accept: boolean) => post<GuildView>('/api/guild/answer', { request_id: requestId, accept }),
+  guildCancel: (requestId: number) => post<GuildView>('/api/guild/cancel', { request_id: requestId }),
+  guildLeave: () => post<GuildView>('/api/guild/leave'),
+  guildKick: (userId: number) => post<GuildView>('/api/guild/kick', { user_id: userId }),
+  guildRole: (userId: number, role: 'officer' | 'member') => post<GuildView>('/api/guild/role', { user_id: userId, role }),
+  guildTransfer: (userId: number) => post<GuildView>('/api/guild/transfer', { user_id: userId }),
+  guildMode: (mode: GuildMode) => post<GuildView>('/api/guild/mode', { mode }),
   register: (username: string, email: string, password: string) =>
     post<{ message: string }>('/api/register', { username, email, password }),
   async login(identifier: string, password: string): Promise<ApiResult<Record<string, unknown>>> {

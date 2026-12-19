@@ -13,6 +13,7 @@ import TokenPage from './ui/TokenPage'
 import ReturnReport from './ui/ReturnReport'
 import Inbox from './ui/Inbox'
 import Calibration from './ui/Calibration'
+import GuildPanel from './ui/GuildPanel'
 import { canUseWebGL } from './utils/webgl'
 import { t } from './i18n/t'
 import { blip, setAmbienceStation } from './audio/ambience'
@@ -20,6 +21,7 @@ import { useGame } from './state/useGame'
 import { useFaultSignal } from './state/useFaultSignal'
 import { useJournal } from './state/useJournal'
 import { useEvent } from './state/useEvent'
+import { useGuild } from './state/useGuild'
 import './ui/game.css'
 import './ui/layout.css'
 
@@ -37,6 +39,8 @@ function Game() {
   // L'ouverture ou la fermeture d'un événement crée une notification : la boîte est relue à ce moment-là (useJournal)
   const journal = useJournal(game.phase === 'ready', game.state?.event?.open)
   const event = useEvent(game.phase === 'ready', game.state?.event, game.applyState, () => void game.refresh())
+  // Guilde (0.2-1) : relue quand le nombre de notifications non lues change (une invitation, une exclusion…)
+  const guild = useGuild(game.phase === 'ready', journal.inbox?.unread, game.applyState, () => void game.refresh())
   // DEC-085 : son et titre de l'onglet suivent la station du joueur, même pendant l'aperçu de la station de guilde
   useFaultSignal(game.phase === 'ready' ? game.state : null)
 
@@ -130,6 +134,18 @@ function Game() {
               )
             }
           >
+            {guild.view && (
+              <GuildPanel
+                view={guild.view}
+                station={game.state}
+                search={guild.search}
+                busy={guild.busy}
+                notice={guild.notice}
+                act={guild.act}
+                onSearch={(q) => void guild.find(q)}
+                username={game.username}
+              />
+            )}
             {journal.inbox && (
               <Inbox
                 data={journal.inbox}

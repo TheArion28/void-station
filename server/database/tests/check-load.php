@@ -54,6 +54,10 @@ foreach ([
     \App\Security\BanRules::class,
     \App\Security\IpBan::class,
     \App\Game\AccountPurge::class,
+    // 0.2-1 : guildes
+    \App\Game\GuildRules::class,
+    \App\Game\Guild::class,
+    \App\Http\GuildController::class,
 ] as $class) {
     try {
         if (!class_exists($class)) {

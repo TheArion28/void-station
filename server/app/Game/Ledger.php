@@ -23,7 +23,8 @@ final class Ledger
 {
     // 0.1b-8C : « calibration » (essai de l'événement d'instabilité, débit) et « event_bonus » (prime de réussite, crédit).
     // Liste blanche PHP : le motif est un VARCHAR en base, aucune migration.
-    public const REASONS = ['initial_grant', 'repair_relay', 'extraction', 'adjustment', 'calibration', 'event_bonus'];
+    // 0.2-1 : « guild_create » (creation d'une guilde, debit ; ref = guild/<numero>).
+    public const REASONS = ['initial_grant', 'repair_relay', 'extraction', 'adjustment', 'calibration', 'event_bonus', 'guild_create'];
     public const ACTORS = ['system', 'player', 'staff'];
 
     private const GENESIS = '0000000000000000000000000000000000000000000000000000000000000000';

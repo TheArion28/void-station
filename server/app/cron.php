@@ -20,6 +20,7 @@ require BASE_PATH . '/app/bootstrap.php';
 use App\Core\Db;
 use App\Core\Logger;
 use App\Game\AccountPurge;
+use App\Game\Guild;
 use App\Game\AdjustmentApplier;
 use App\Game\FaultActivator;
 use App\Game\Instability;
@@ -111,6 +112,14 @@ try {
 } catch (Throwable $ex) {
     $status = 'error';
     Logger::error('account_purge_failed', ['err' => $ex->getMessage()]);
+}
+
+// 0.2-1 : invitations et demandes de guilde echues (7 jours) passees en « expiree ». Etape independante.
+try {
+    Guild::expire();
+} catch (Throwable $ex) {
+    $status = 'error';
+    Logger::error('guild_expire_failed', ['err' => $ex->getMessage()]);
 }
 
 // Ajustements approuvés par le HQ : étape indépendante, un incident ici ne bloque ni les e-mails ni le rapprochement

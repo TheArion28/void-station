@@ -1,0 +1,134 @@
+<?php
+declare(strict_types=1);
+
+namespace App\Game;
+
+/**
+ * Règles pures des guildes (lot 0.2-1), sans base de données : testées par unit-guild.php.
+ *
+ * - Nom : 3 à 24 caractères, lettres (accents compris), chiffres, espace, trait d'union, apostrophe ; pas d'espace au début, à la
+ *   fin ni en double. L'unicité porte sur la forme normalisée (key) : « Ordre du Vide » et « ordre du vide » sont le même nom.
+ * - Mots réservés : un nom ne peut pas se faire passer pour l'équipe du jeu (modération complète au lot 0.2-4, par le HQ).
+ * - Droits par rôle : une table fermée. Le fondateur peut tout ; l'officier invite, traite les demandes et exclut un simple membre.
+ * - Les valeurs réglables (coût de création, taille maximale) viennent de game_tunables ; DEFAULTS sert seulement si la ligne manque.
+ */
+final class GuildRules
+{
+    public const MODES = ['open', 'invite', 'request'];
+    public const ROLES = ['founder', 'officer', 'member'];
+    public const DEFAULTS = ['guild_create_cost' => 150, 'guild_max_members' => 20];
+    public const REQUEST_DAYS = 7;
+    /** Demandes en attente qu'un joueur peut avoir envoyées en même temps (anti-spam) */
+    public const MAX_OUTGOING_REQUESTS = 5;
+    /** Invitations en attente qu'une guilde peut avoir en même temps */
+    public const MAX_PENDING_INVITES = 20;
+
+    /** Mots réservés, sur la forme normalisée : mots entiers, et débuts de mot pour admin / moderat (administrateur, moderation) */
+    private const RESERVED_WORDS = ['hq', 'nova', 'modo', 'staff', 'support', 'officiel', 'void station', 'equipe void'];
+    private const RESERVED_PREFIXES = ['admin', 'moderat'];
+
+    /** Actions possibles par rôle (table fermée) */
+    private const CAN = [
+        'founder' => ['invite', 'answer', 'cancel', 'kick_member', 'kick_officer', 'set_role', 'transfer', 'set_mode'],
+        'officer' => ['invite', 'answer', 'cancel', 'kick_member'],
+        'member' => [],
+    ];
+
+    public static function validName(mixed $name): bool
+    {
+        if (!is_string($name) || !mb_check_encoding($name, 'UTF-8')) {
+            return false;
+        }
+        $len = mb_strlen($name);
+        if ($len < 3 || $len > 24) {
+            return false;
+        }
+        // Lettres de toutes langues, chiffres, espace, trait d'union, apostrophe droite ; au moins 2 lettres ou chiffres
+        if (preg_match("/^[\\p{L}\\p{N}](?:[\\p{L}\\p{N}' -]*[\\p{L}\\p{N}])?$/u", $name) !== 1) {
+            return false;
+        }
+        if (preg_match('/  |--|\'\'|[ \'-]{2}/u', $name) === 1) {
+            return false;
+        }
+        if (preg_match_all('/[\p{L}\p{N}]/u', $name) < 2) {
+            return false;
+        }
+        return !self::reserved(self::key($name));
+    }
+
+    /** Forme normalisée : minuscules, sans accents, apostrophes et traits d'union en espaces, espaces simples. */
+    public static function key(string $name): string
+    {
+        $s = mb_strtolower($name, 'UTF-8');
+        $s = strtr($s, [
+            'à' => 'a', 'â' => 'a', 'ä' => 'a', 'á' => 'a', 'ã' => 'a', 'å' => 'a', 'ç' => 'c', 'é' => 'e', 'è' => 'e', 'ê' => 'e',
+            'ë' => 'e', 'í' => 'i', 'ì' => 'i', 'î' => 'i', 'ï' => 'i', 'ñ' => 'n', 'ó' => 'o', 'ò' => 'o', 'ô' => 'o', 'ö' => 'o',
+            'õ' => 'o', 'ú' => 'u', 'ù' => 'u', 'û' => 'u', 'ü' => 'u', 'ý' => 'y', 'ÿ' => 'y', 'œ' => 'oe', 'æ' => 'ae', 'ß' => 'ss',
+        ]);
+        $s = preg_replace("/['-]+/u", ' ', $s) ?? $s;
+        $s = preg_replace('/\s+/u', ' ', $s) ?? $s;
+        return mb_substr(trim($s), 0, 24);
+    }
+
+    public static function reserved(string $key): bool
+    {
+        foreach (self::RESERVED_WORDS as $w) {
+            if (preg_match('/(^| )' . preg_quote($w, '/') . '( |$)/u', $key) === 1) {
+                return true;
+            }
+        }
+        foreach (self::RESERVED_PREFIXES as $w) {
+            if (preg_match('/(^| )' . preg_quote($w, '/') . '/u', $key) === 1) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static function validMode(mixed $mode): bool
+    {
+        return is_string($mode) && in_array($mode, self::MODES, true);
+    }
+
+    public static function can(string $role, string $action): bool
+    {
+        return in_array($action, self::CAN[$role] ?? [], true);
+    }
+
+    /** Peut-on exclure ce rôle ? Personne n'exclut le fondateur ; un officier n'exclut qu'un simple membre. */
+    public static function canKick(string $actorRole, string $targetRole): bool
+    {
+        return match ($targetRole) {
+            'member' => self::can($actorRole, 'kick_member'),
+            'officer' => self::can($actorRole, 'kick_officer'),
+            default => false,
+        };
+    }
+
+    /** Un joueur peut-il entrer seul (sans invitation ni demande) ? */
+    public static function canJoinDirectly(string $mode): bool
+    {
+        return $mode === 'open';
+    }
+
+    /** Les demandes de joueurs ne sont acceptées que si la guilde est « sur demande ». Les invitations restent possibles dans tous les modes. */
+    public static function acceptsRequests(string $mode): bool
+    {
+        return $mode === 'request';
+    }
+
+    /** Valeur bornée d'un réglage (ligne absente ou hors bornes : valeur par défaut). */
+    public static function setting(string $name, mixed $value): int
+    {
+        $default = self::DEFAULTS[$name] ?? 0;
+        if (!is_int($value) && !(is_string($value) && preg_match('/^-?\d{1,9}$/', $value) === 1)) {
+            return $default;
+        }
+        $v = (int) $value;
+        return match ($name) {
+            'guild_create_cost' => $v >= 0 && $v <= 100000 ? $v : $default,
+            'guild_max_members' => $v >= 2 && $v <= 100 ? $v : $default,
+            default => $default,
+        };
+    }
+}

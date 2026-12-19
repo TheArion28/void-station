@@ -42,6 +42,11 @@ export function itemText(item: InboxItem): string {
     case 'event_opened': return tf('inbox.event_opened', { h: p1 })
     case 'event_succeeded': return p1 === 1 ? t('inbox.event_succeeded.one') : tf('inbox.event_succeeded', { n: p1 })
     case 'event_failed': return p1 === 2 ? t('inbox.event_failed.timeout') : t('inbox.event_failed.attempts')
+    // 0.2-1 : guildes (p1 = numéro de la guilde, jamais affiché)
+    case 'guild_invite': return t('inbox.guild_invite')
+    case 'guild_request': return t('inbox.guild_request')
+    case 'guild_accepted': return t('inbox.guild_accepted')
+    case 'guild_kicked': return t('inbox.guild_kicked')
     default: return t('inbox.unknown')
   }
 }

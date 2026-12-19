@@ -73,11 +73,21 @@ try {
                 "SELECT COUNT(*) FROM station_events e LEFT JOIN game_events g
                    ON g.user_id = e.user_id AND g.dedupe_key = CONCAT('event:', e.id, ':end')
                  WHERE e.status <> 'open' AND e.closed_at > ? AND g.id IS NULL", [$from]);
+            // 0.2-1 : chaque debit « guild_create » a sa guilde (meme createur, meme montant), et chaque guilde payante son debit unique.
+            // Sans borne de date : la table des guildes est nouvelle et rien n'en est purge.
+            $guildNoRow = (int) Db::val(
+                "SELECT COUNT(*) FROM ledger_entries l LEFT JOIN guilds g
+                   ON l.ref_type = 'guild' AND g.id = l.ref_id AND g.created_by = l.user_id AND g.create_cost = -l.delta
+                 WHERE l.reason = 'guild_create' AND g.id IS NULL");
+            $guildNoDebit = (int) Db::val(
+                "SELECT COUNT(*) FROM guilds g WHERE g.create_cost > 0 AND (SELECT COUNT(*) FROM ledger_entries l
+                   WHERE l.reason = 'guild_create' AND l.ref_type = 'guild' AND l.ref_id = g.id AND l.user_id = g.created_by) <> 1");
             $ok = $missing === 0 && $orphans === 0 && (int) $l['s'] === (int) $g['s']
-                && $calMissing === 0 && $calOrphans === 0 && $bonusMissing === 0 && $bonusOrphans === 0 && $endMissing === 0;
-            printf("%s depuis %s : registre %d ecriture(s) / %d metal ; faits %d / %d metal ; sans fait %d ; fait sans ecriture %d ; calibrations sans fait %d, fait sans ecriture %d ; primes sans fait %d, fait sans ecriture %d ; evenements clos sans fait de fin %d\n",
+                && $calMissing === 0 && $calOrphans === 0 && $bonusMissing === 0 && $bonusOrphans === 0 && $endMissing === 0
+                && $guildNoRow === 0 && $guildNoDebit === 0;
+            printf("%s depuis %s : registre %d ecriture(s) / %d metal ; faits %d / %d metal ; sans fait %d ; fait sans ecriture %d ; calibrations sans fait %d, fait sans ecriture %d ; primes sans fait %d, fait sans ecriture %d ; evenements clos sans fait de fin %d ; guildes : debit sans guilde %d, guilde sans debit %d\n",
                 $ok ? 'OK' : 'ECART', $from, $l['n'], $l['s'], $g['n'], $g['s'], $missing, $orphans,
-                $calMissing, $calOrphans, $bonusMissing, $bonusOrphans, $endMissing);
+                $calMissing, $calOrphans, $bonusMissing, $bonusOrphans, $endMissing, $guildNoRow, $guildNoDebit);
             exit($ok ? 0 : 1);
         default:
             fwrite(STDERR, "usage : cli_journal.php cutoff | verify\n");

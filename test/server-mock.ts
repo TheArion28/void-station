@@ -37,6 +37,9 @@ export type Mock = {
     eventBodies: Json[]
     // 0.1b-8C-bis : corps reçus par POST /api/inbox/read (le serveur réel n'accepte que {ids} ou {upto})
     readBodies: Json[]
+    // 0.2-1 : guilde. undefined : la route n'existe pas (404), comme avant 0.2-1 : les tests antérieurs ne voient rien.
+    guild?: { view: Json; search: Json; next: Record<string, { status: number; body: Json }> }
+    guildBodies: { path: string; body: Json }[]
   }
   fetch: typeof fetch
 }
@@ -46,7 +49,7 @@ export function makeMock(): Mock {
     csrf: 'csrf-1', loggedIn: false, username: 'Dorian', metal: 40, relay: 'broken', secondsLeft: 0, extractor: false,
     batteryPercent: 33, faultEndsAt: null, shed: false, verifyToken: 'ab'.repeat(32), calls: [],
     report: null, until: 1797500000, acked: [], notifications: [], mute: false, journalDown: false,
-    event: null, eventBodies: [], readBodies: [],
+    event: null, eventBodies: [], readBodies: [], guildBodies: [],
   }
   const hintOf = (v: number, target: number) => (v === target ? 'ok' : v < target ? 'low' : 'high')
   const eventView = (): Json | null => {
@@ -200,6 +203,9 @@ export function makeMock(): Mock {
         if (typeof body.mute_info !== 'boolean') return res(422, { ok: false, error: 'invalid_value' })
         state.mute = body.mute_info
         return res(200, inbox())
+      case 'GET /api/guild':
+        if (!state.guild) break
+        return state.loggedIn ? res(200, { ok: true, ...state.guild.view }) : res(401, { error: 'auth' })
       case 'POST /api/register':
         if (String(body.password).length < 12) return res(422, { ok: false, errors: { password: 'password_short' } })
         return res(200, { ok: true, message: 'registration_received' })
@@ -212,8 +218,27 @@ export function makeMock(): Mock {
         if (String(body.password).length < 12) return res(422, { ok: false, errors: { password: 'password_short' } })
         return res(200, { ok: true })
       default:
-        return res(404, { error: 'Page introuvable' })
+        break
     }
+    // 0.2-1 : guildes. Le corps reçu est noté ; la réponse est celle préparée par le test (state.guild.next[route]),
+    // sinon la vue courante. La création débite le métal comme le serveur (coût lu dans la vue, jamais dans le corps).
+    if (state.guild && state.loggedIn && path.startsWith('/api/guilds?') && method === 'GET') return res(200, { ok: true, ...state.guild.search })
+    if (state.guild && state.loggedIn && method === 'POST' && path.startsWith('/api/guild/')) {
+      state.guildBodies.push({ path, body })
+      const next = state.guild.next[path]
+      if (next) {
+        delete state.guild.next[path]
+        if (next.status !== 200) return res(next.status, { ok: false, ...next.body })
+        state.guild.view = next.body
+      }
+      if (path === '/api/guild/create') {
+        const cost = Number((state.guild.view.settings as Json).create_cost)
+        state.metal -= cost
+        return res(200, { ok: true, ...state.guild.view, station: station() })
+      }
+      return res(200, { ok: true, ...state.guild.view })
+    }
+    return res(404, { error: 'Page introuvable' })
   }
   return { state, fetch: mockFetch as typeof fetch }
 }

@@ -5,6 +5,7 @@ use App\Core\Router;
 use App\Http\AccountController;
 use App\Http\AuthController;
 use App\Http\EventController;
+use App\Http\GuildController;
 use App\Http\JournalController;
 use App\Http\PageController;
 use App\Http\StationController;
@@ -46,3 +47,11 @@ Router::post('/api/report/ack', [JournalController::class, 'ack'], ['throttle:ac
 // decide du cout, de la duree, de la cible cachee, du resultat et de l'effet. Le HQ n'a aucune route ici.
 Router::get('/api/event', [EventController::class, 'show'], ['throttle:event,60,60', 'auth']);
 Router::post('/api/event/calibrate', [EventController::class, 'calibrate'], ['throttle:action,30,60', 'auth']);
+
+// Guildes (0.2-1). Identite = session ; le client envoie un nom et un mode, un pseudo ou des identifiants entiers. Le serveur
+// decide du cout (registre signe), de la limite de membres et des droits de chaque role.
+Router::get('/api/guild', [GuildController::class, 'show'], ['throttle:guild,60,60', 'auth']);
+Router::get('/api/guilds', [GuildController::class, 'search'], ['throttle:guildsearch,30,60', 'auth']);
+foreach (['create', 'join', 'request', 'invite', 'answer', 'cancel', 'leave', 'kick', 'role', 'transfer', 'mode'] as $a) {
+    Router::post('/api/guild/' . $a, [GuildController::class, $a], ['throttle:action,30,60', 'auth']);
+}

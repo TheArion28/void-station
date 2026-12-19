@@ -42,7 +42,7 @@ final class Station
      */
     public static function run(int $userId, string $action, mixed $arg = null): array
     {
-        if (!in_array($action, ['state', 'repair', 'extract', 'calibrate', 'settle', 'event_open'], true)) {
+        if (!in_array($action, ['state', 'repair', 'extract', 'calibrate', 'settle', 'event_open', 'guild_create'], true)) {
             throw new GameException('invalid_action');
         }
         // Validé AVANT toute lecture ou écriture : une valeur invalide ne coûte rien et ne règle rien
@@ -51,6 +51,15 @@ final class Station
         }
         if ($action === 'event_open' && !in_array($arg, ['manual', 'auto'], true)) {
             throw new GameException('invalid_value');
+        }
+        // 0.2-1 : création d'une guilde, arg = ['name' => ..., 'mode' => ...] (validés ici, avant tout verrou)
+        if ($action === 'guild_create') {
+            if (!is_array($arg) || !GuildRules::validName($arg['name'] ?? null)) {
+                throw new GameException('guild_name_invalid');
+            }
+            if (!GuildRules::validMode($arg['mode'] ?? null)) {
+                throw new GameException('invalid_value');
+            }
         }
         self::prepare($userId);
 
@@ -183,7 +192,14 @@ final class Station
         // 4. Action demandée
         $already = false;
         $calibration = null;
-        if ($action === 'repair') {
+        $guild = null;
+        if ($action === 'guild_create') {
+            // Relais réparé exigé ; le coût (game_tunables) est débité du registre DANS cette transaction, après l'extraction réglée
+            if ($relay !== 'repaired') {
+                throw new GameException('relay_not_ready');
+            }
+            $guild = Guild::createLocked($userId, (string) $arg['name'], (string) $arg['mode']);
+        } elseif ($action === 'repair') {
             if ($relay === 'broken') {
                 // Lève insufficient_funds : toute la transaction est annulée, rien n'est débité ni modifié
                 Ledger::apply($userId, -Rules::REPAIR_COST, 'repair_relay', 'repair_relay:' . $userId, 'station', 'relay');
@@ -295,6 +311,9 @@ final class Station
         }
         if ($calibration !== null) {
             $out['calibration'] = $calibration;
+        }
+        if ($guild !== null) {
+            $out['guild_created'] = $guild;
         }
         return $out;
     }
