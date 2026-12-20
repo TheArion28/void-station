@@ -125,7 +125,17 @@ final class GuildController
     public function leave(): void
     {
         $this->run(function (int $uid): array {
-            Guild::leave($uid);
+            $d = Guild::leave($uid);
+            // 0.2-5 : guilde dissoute par ce départ : ce qui a été versé et perdu (entiers seulement)
+            return Guild::view($uid) + ['dissolution' => $d === null ? null : ['paid' => $d['paid'], 'lost' => $d['lost']]];
+        });
+    }
+
+    /** 0.2-5 : emblème collectif. Corps : {symbol, color}, deux entiers du catalogue ; rien d'autre n'est lu. */
+    public function emblem(): void
+    {
+        $this->run(function (int $uid): array {
+            Guild::setEmblem($uid, Req::input('symbol'), Req::input('color'));
             return Guild::view($uid);
         });
     }
@@ -192,7 +202,8 @@ final class GuildController
                 'already_invited', 'already_requested', 'too_many_requests', 'too_many_invites', 'request_expired',
                 'founder_must_transfer', 'join_closed', 'relay_not_ready', 'insufficient_funds', 'cannot_target_self',
                 'target_not_officer', 'not_a_member', 'donation_cap', 'guild_storage_full', 'idempotency_conflict',
-                'no_guild_event', 'guild_event_expired', 'already_analyzed', 'analyses_missing', 'guild_metal_missing', 'guild_frozen' => 409,
+                'no_guild_event', 'guild_event_expired', 'already_analyzed', 'analyses_missing', 'guild_metal_missing', 'guild_frozen',
+                'guild_dissolving', 'emblem_locked' => 409,
                 default => 500,
             };
             if ($status === 500) {

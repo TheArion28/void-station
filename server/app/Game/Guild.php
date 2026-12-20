@@ -85,8 +85,8 @@ final class Guild
             'event' => null,
         ];
         $m = Db::one(
-            "SELECT g.id, g.name, g.join_mode, g.status, m.role FROM guild_members m JOIN guilds g ON g.id = m.guild_id
-             WHERE m.user_id = ? AND g.status IN ('active', 'frozen')",
+            "SELECT g.id, g.name, g.join_mode, g.status, g.emblem_symbol, g.emblem_color, m.role FROM guild_members m
+             JOIN guilds g ON g.id = m.guild_id WHERE m.user_id = ? AND g.status IN ('active', 'frozen', 'dissolving')",
             [$uid]
         );
         if ($m === null) {
@@ -122,16 +122,23 @@ final class Guild
         ) as $r) {
             $log[] = ['action' => (string) $r['action'], 'actor' => $r['actor'], 'target' => $r['target'], 'detail' => $r['detail'], 'at' => (int) $r['at']];
         }
+        // 0.2-5 : emblème collectif (débloqué par le réacteur) ; une guilde gelée ou en dissolution n'offre aucune action
+        $unlocked = (bool) Db::val("SELECT 1 FROM guild_unlocks WHERE guild_id = ? AND unlock_code = 'emblem_reactor'", [$gid]);
+        $idle = $m['status'] !== 'active';
         $out['citadel'] = GuildBank::view($uid, $gid);
         $out['event'] = GuildEvents::view($uid, $gid);
         $out['guild'] = [
             'id' => $gid, 'name' => (string) $m['name'], 'mode' => (string) $m['join_mode'], 'role' => $role,
             // 0.2-4 : guilde gelée par la modération : plus aucune action permise (quitter reste possible)
             'frozen' => $m['status'] === 'frozen',
+            // 0.2-5 : dissolution approuvée par la modération, en cours (le cron la termine sous une minute)
+            'dissolving' => $m['status'] === 'dissolving',
+            'emblem' => $m['emblem_symbol'] === null ? null : ['symbol' => (int) $m['emblem_symbol'], 'color' => (int) $m['emblem_color']],
+            'emblem_unlocked' => $unlocked,
             'members' => $members, 'max_members' => $s['guild_max_members'], 'pending' => $pending, 'log' => $log,
-            'can' => $m['status'] === 'frozen' ? [] : array_values(array_filter(
-                ['invite', 'answer', 'cancel', 'kick_member', 'kick_officer', 'set_role', 'transfer', 'set_mode', 'install'],
-                static fn (string $a): bool => GuildRules::can($role, $a)
+            'can' => $idle ? [] : array_values(array_filter(
+                ['invite', 'answer', 'cancel', 'kick_member', 'kick_officer', 'set_role', 'transfer', 'set_mode', 'install', 'set_emblem'],
+                static fn (string $a): bool => GuildRules::can($role, $a) && ($a !== 'set_emblem' || $unlocked)
             )),
         ];
         return $out;
@@ -309,26 +316,52 @@ final class Guild
         });
     }
 
-    /** Quitter. Le fondateur ne part que seul (la guilde est alors dissoute) ; sinon il transmet d'abord son rôle à un officier. */
-    public static function leave(int $uid): void
+    /**
+     * Quitter. Le fondateur ne part que seul : la guilde est alors dissoute et son stock partagé (0.2-5, GuildLife) ; sinon il
+     * transmet d'abord son rôle à un officier. @return array|null le partage si la guilde est dissoute, sinon null
+     */
+    public static function leave(int $uid): ?array
     {
-        self::tx(function () use ($uid): void {
+        // 0.2-5 : extraction en attente inscrite AVANT (transaction séparée), pour qu'une part ne prenne pas sa place
+        if (Db::val("SELECT 1 FROM guild_members WHERE user_id = ? AND role = 'founder'", [$uid])) {
+            Station::settle($uid);
+        }
+        return self::tx(function () use ($uid): ?array {
             [$gid, $role] = self::lockMine($uid, true); // quitter reste possible dans une guilde gelée
             if ($role === 'founder') {
                 $n = (int) Db::val('SELECT COUNT(*) FROM guild_members WHERE guild_id = ?', [$gid]);
                 if ($n > 1) {
                     throw new GameException('founder_must_transfer');
                 }
-                Db::exec('DELETE FROM guild_members WHERE user_id = ?', [$uid]);
-                Db::exec("UPDATE guilds SET status = 'dissolved', name_key = NULL, dissolved_at = UTC_TIMESTAMP() WHERE id = ?", [$gid]);
-                foreach (Db::col('SELECT id FROM guild_requests WHERE guild_id = ? AND is_pending = 1', [$gid]) as $rid) {
-                    self::decide((int) $rid, 'cancelled', $uid);
-                }
-                self::log($gid, 'dissolved', $uid, null, null);
-                return;
+                $frozen = Db::val('SELECT status FROM guilds WHERE id = ?', [$gid]) === 'frozen';
+                return GuildLife::dissolveLocked($gid, 'player', $uid, !$frozen); // gelée : rien n'est partagé
             }
             Db::exec('DELETE FROM guild_members WHERE user_id = ?', [$uid]);
             self::log($gid, 'left', $uid, null, null);
+            return null;
+        });
+    }
+
+    /** 0.2-5 : choisir l'emblème collectif dans le catalogue (fondateur, après la restauration du réacteur). */
+    public static function setEmblem(int $uid, mixed $symbol, mixed $color): void
+    {
+        if (!GuildRules::validEmblem($symbol, $color)) {
+            throw new GameException('invalid_value');
+        }
+        self::tx(function () use ($uid, $symbol, $color): void {
+            [$gid, $role] = self::lockMine($uid);
+            if (!GuildRules::can($role, 'set_emblem')) {
+                throw new GameException('forbidden_role');
+            }
+            if (!Db::val("SELECT 1 FROM guild_unlocks WHERE guild_id = ? AND unlock_code = 'emblem_reactor'", [$gid])) {
+                throw new GameException('emblem_locked');
+            }
+            $cur = Db::one('SELECT emblem_symbol, emblem_color FROM guilds WHERE id = ?', [$gid]);
+            if ($cur !== null && (int) $cur['emblem_symbol'] === $symbol && (int) $cur['emblem_color'] === $color) {
+                return; // déjà choisi (double clic) : rien à écrire
+            }
+            Db::exec('UPDATE guilds SET emblem_symbol = ?, emblem_color = ? WHERE id = ?', [$symbol, $color, $gid]);
+            self::log($gid, 'emblem_set', $uid, null, $symbol . ':' . $color);
         });
     }
 
@@ -523,9 +556,12 @@ final class Guild
      */
     private static function lockGuild(int $gid, bool $allowFrozen = false): array
     {
-        $g = Db::one("SELECT id, join_mode, status FROM guilds WHERE id = ? AND status IN ('active', 'frozen') FOR UPDATE", [$gid]);
+        $g = Db::one("SELECT id, join_mode, status FROM guilds WHERE id = ? AND status IN ('active', 'frozen', 'dissolving') FOR UPDATE", [$gid]);
         if ($g === null) {
             throw new GameException('guild_not_found');
+        }
+        if ($g['status'] === 'dissolving') {
+            throw new GameException('guild_dissolving'); // 0.2-5 : même quitter attend la fin du partage (une minute au plus)
         }
         if ($g['status'] === 'frozen' && !$allowFrozen) {
             throw new GameException('guild_frozen');

@@ -76,7 +76,7 @@ export type ReportResponse = { report: ReturnReportData | null; until: number }
 // ou des identifiants. Chaque action renvoie la vue complète : le front n'invente aucun état.
 export type GuildMode = 'open' | 'invite' | 'request'
 export type GuildRole = 'founder' | 'officer' | 'member'
-export type GuildAction = 'invite' | 'answer' | 'cancel' | 'kick_member' | 'kick_officer' | 'set_role' | 'transfer' | 'set_mode' | 'install'
+export type GuildAction = 'invite' | 'answer' | 'cancel' | 'kick_member' | 'kick_officer' | 'set_role' | 'transfer' | 'set_mode' | 'install' | 'set_emblem'
 export type GuildMember = { id: number; username: string; role: GuildRole; joined_at: number }
 export type GuildPending = { id: number; kind: 'invite' | 'request'; username: string; expires_in: number }
 export type GuildLogEntry = { action: string; actor: string | null; target: string | null; detail: string | null; at: number }
@@ -93,6 +93,11 @@ export type GuildInfo = {
   can: GuildAction[]
   // 0.2-4 : guilde gelée par la modération du HQ : « can » est vide, seul « quitter » reste possible
   frozen: boolean
+  // 0.2-5 : dissolution approuvée par la modération, en cours (le serveur la termine dans la minute) : aucune action possible
+  dissolving: boolean
+  // 0.2-5 : emblème collectif du catalogue (null tant qu'il n'est pas choisi) ; débloqué par la restauration du réacteur
+  emblem: { symbol: number; color: number } | null
+  emblem_unlocked: boolean
 }
 // CITADEL (0.2-2) : stock de la guilde et dons. Le client choisit le montant de SON don et un identifiant de requête ; le serveur
 // décide du plafond journalier, de la capacité et du solde. null hors guilde.
@@ -129,6 +134,8 @@ export type GuildView = {
   settings: { create_cost: number; max_members: number }
   // Présente seulement après une création : la station à jour (métal débité par le serveur)
   station?: StationState
+  // 0.2-5 : présente seulement après le départ du dernier membre : métal versé et perdu (faute de place) par le partage
+  dissolution?: { paid: number; lost: number } | null
 }
 export type GuildSummary = { id: number; name: string; mode: GuildMode; members: number }
 export type GuildSearch = { guilds: GuildSummary[]; max_members: number }
@@ -231,6 +238,8 @@ export const api = {
   guildAnswer: (requestId: number, accept: boolean) => post<GuildView>('/api/guild/answer', { request_id: requestId, accept }),
   guildCancel: (requestId: number) => post<GuildView>('/api/guild/cancel', { request_id: requestId }),
   guildLeave: () => post<GuildView>('/api/guild/leave'),
+  // 0.2-5 : deux numéros du catalogue, rien d'autre
+  guildEmblem: (symbol: number, color: number) => post<GuildView>('/api/guild/emblem', { symbol, color }),
   guildKick: (userId: number) => post<GuildView>('/api/guild/kick', { user_id: userId }),
   guildRole: (userId: number, role: 'officer' | 'member') => post<GuildView>('/api/guild/role', { user_id: userId, role }),
   guildTransfer: (userId: number) => post<GuildView>('/api/guild/transfer', { user_id: userId }),

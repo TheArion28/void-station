@@ -142,7 +142,8 @@ echo "=== Lot 0.2-4 : HQ des guildes et des reglages ($(hostname))"
 S0=$(sql "SELECT seq FROM hq_audit_head WHERE id=1")
 H1=$(mkstaff zz_test_h1 admin "$PWA"); H2=$(mkstaff zz_test_h2 founder "$PWF"); H3=$(mkstaff zz_test_h3 auditor "$PWM"); H4=$(mkstaff zz_test_h4 moderator "$PWO")
 check "personnel de test cree (administrateur, fondateur, auditeur, moderateur)" oui "$(yn test -n "$H1" -a -n "$H2" -a -n "$H3" -a -n "$H4")"
-perm() { sql "SELECT COUNT(*) FROM hq_role_permissions rp JOIN hq_roles r ON r.id=rp.role_id JOIN hq_permissions p ON p.id=rp.permission_id WHERE r.slug='$1' AND (p.slug LIKE 'hq.guild.%' OR p.slug LIKE 'hq.settings.%')"; }
+# Les 5 permissions de 020 par leur nom (0.2-5 ajoute hq.guild.dissolve.*, controlees par test-grants-021 et test-22)
+perm() { sql "SELECT COUNT(*) FROM hq_role_permissions rp JOIN hq_roles r ON r.id=rp.role_id JOIN hq_permissions p ON p.id=rp.permission_id WHERE r.slug='$1' AND p.slug IN ('hq.guild.view', 'hq.guild.moderate', 'hq.settings.view', 'hq.settings.request', 'hq.settings.approve')"; }
 check "droits par grade : fondateur 5, administrateur 5, moderateur 3, auditeur 2" "5/5/3/2" "$(perm founder)/$(perm admin)/$(perm moderator)/$(perm auditor)"
 
 # --- Une guilde de test (fondateur, membre), une autre pour la collision de nom
@@ -277,7 +278,8 @@ check "contrainte en base : une valeur hors bornes est refusee meme en SQL direc
 
 # ===================================================== 7. Integrite
 check "HQ : aucun controleur ne traite une decision absente comme une approbation" 0 "$(grep -rc "=== 'reject' ? 'reject' : 'approve'" $V/hq/Controllers | awk -F: '{n+=$2} END {print n+0}')"
-check "HQ : les 5 pages de decision exigent un choix explicite (rien de coche par defaut)" "0/5" "$(grep -l 'name="decision" value="approve" checked' $V/hq/Views/*.php | wc -l)/$(grep -l 'name="decision" value="approve" required' $V/hq/Views/*.php | wc -l)"
+NDEC=$(grep -l 'name="decision"' $V/hq/Views/*.php | wc -l) # 5 en 0.2-4, 6 depuis 0.2-5 (dissolution)
+check "HQ : chaque page de decision ($NDEC) exige un choix explicite (rien de coche par defaut)" "oui/0/$NDEC" "$(yn test "$NDEC" -ge 5)/$(grep -l 'name="decision" value="approve" checked' $V/hq/Views/*.php | wc -l)/$(grep -l 'name="decision" value="approve" required' $V/hq/Views/*.php | wc -l)"
 check "chaine d'audit du HQ intacte" CLEAN "$(runuser -u vs-hq -- php $V/hq/cli_hq_audit_verify.php)"
 OUT=$(runuser -u vs-game -- php $V/app/cli_journal.php verify 2>&1); RC=$?
 check "cli_journal.php verify (registres des joueurs et des guildes) : conforme" "0" "$RC"

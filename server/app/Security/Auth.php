@@ -46,6 +46,13 @@ final class Auth
             self::$loaded = true;
             if ($row === null) {
                 unset($_SESSION['uid'], $_SESSION['pwv']);
+            } else {
+                // 0.2-5 : présence du joueur (succession des guildes) : au plus une écriture par heure et par joueur
+                Db::exec(
+                    'UPDATE users SET last_seen_at = UTC_TIMESTAMP()
+                     WHERE id = ? AND (last_seen_at IS NULL OR last_seen_at < UTC_TIMESTAMP() - INTERVAL 1 HOUR)',
+                    [(int) $row['id']]
+                );
             }
         }
         return self::$user;
@@ -93,7 +100,7 @@ final class Auth
         $_SESSION['uid'] = $userId;
         $_SESSION['pwv'] = $pwv;
         Csrf::rotate();
-        Db::exec('UPDATE users SET last_login_at = UTC_TIMESTAMP() WHERE id = ?', [$userId]);
+        Db::exec('UPDATE users SET last_login_at = UTC_TIMESTAMP(), last_seen_at = UTC_TIMESTAMP() WHERE id = ?', [$userId]);
         self::$user = null;
         self::$loaded = false;
     }

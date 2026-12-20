@@ -21,6 +21,8 @@ const GUILD_ERRORS: Record<string, StringId> = {
   request_not_found: 'guild.err.not_found',
   guild_not_found: 'guild.err.guild_not_found',
   guild_frozen: 'guild.err.frozen',
+  guild_dissolving: 'guild.err.dissolving',
+  emblem_locked: 'guild.err.emblem_locked',
   founder_must_transfer: 'guild.err.founder_must_transfer',
   join_closed: 'guild.err.join_closed',
   forbidden_role: 'guild.err.forbidden',
@@ -49,6 +51,8 @@ export function useGuild(ready: boolean, unread: number | undefined, applyStatio
   const [search, setSearch] = useState<GuildSearch | null>(null)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<StringId | null>(null)
+  // 0.2-5 : résultat du partage après le départ du dernier membre (affiché une fois, jusqu'à l'action suivante)
+  const [dissolution, setDissolution] = useState<{ paid: number; lost: number } | null>(null)
   const alive = useRef(true)
 
   useEffect(() => {
@@ -76,6 +80,7 @@ export function useGuild(ready: boolean, unread: number | undefined, applyStatio
       setView(null)
       setSearch(null)
       setNotice(null)
+      setDissolution(null)
     }
   }, [ready])
 
@@ -83,13 +88,15 @@ export function useGuild(ready: boolean, unread: number | undefined, applyStatio
     async (call: () => Promise<ApiResult<GuildView>>) => {
       setBusy(true)
       setNotice(null)
+      setDissolution(null)
       const r = await call()
       if (!alive.current) return false
       let done = false
       if (r.ok) {
-        const { station, ...rest } = r.data
+        const { station, dissolution: d, ...rest } = r.data
         delete (rest as { donation?: unknown }).donation
         setView(rest)
+        if (d) setDissolution(d)
         if (station) applyStation(station)
         setNotice('guild.done')
         done = true
@@ -116,5 +123,5 @@ export function useGuild(ready: boolean, unread: number | undefined, applyStatio
     else setNotice(guildErrorId(r.error))
   }, [])
 
-  return { view, search, busy, notice, act, find }
+  return { view, search, busy, notice, dissolution, act, find }
 }

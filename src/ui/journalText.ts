@@ -51,6 +51,14 @@ export function itemText(item: InboxItem): string {
     case 'guild_event_opened': return t('inbox.guild_event_opened')
     case 'guild_event_succeeded': return t('inbox.guild_event_succeeded')
     case 'guild_event_failed': return t('inbox.guild_event_failed')
+    // 0.2-5 : succession (p1 = guilde) ; dissolution (p1 = guilde, p2 = métal versé, p3 = métal perdu faute de place)
+    case 'guild_founder_succeeded': return t('inbox.guild_founder_succeeded')
+    case 'guild_founder_replaced': return t('inbox.guild_founder_replaced')
+    case 'guild_dissolved': {
+      const [, paid = 0, lost = 0] = item.params
+      const base = paid > 0 ? tf('inbox.guild_dissolved.paid', { n: paid }) : t('inbox.guild_dissolved')
+      return lost > 0 ? `${base} ${tf('inbox.guild_dissolved.lost', { n: lost })}` : base
+    }
     default: return t('inbox.unknown')
   }
 }

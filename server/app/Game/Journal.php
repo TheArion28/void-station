@@ -27,6 +27,8 @@ final class Journal
         'event_opened', 'event_succeeded', 'event_failed', 'calibration', 'event_effect',
         // 0.2-2 : don a la guilde (v1 = montant, v2 = numero de la guilde ; cle = cle du registre)
         'guild_donation',
+        // 0.2-5 : part du stock d'une guilde dissoute (v1 = montant versé, v2 = numéro de la guilde ; clé = clé du registre)
+        'guild_share',
     ];
 
     /** Type de notification -> priorité (liste fermée). */
@@ -38,6 +40,8 @@ final class Journal
         'guild_invite' => 'important', 'guild_accepted' => 'important', 'guild_kicked' => 'important', 'guild_request' => 'info',
         // 0.2-3 : événement de guilde (p1 = numéro de la guilde, p2 = numéro de l'événement)
         'guild_event_opened' => 'important', 'guild_event_succeeded' => 'info', 'guild_event_failed' => 'important',
+        // 0.2-5 : succession (p1 = guilde) ; dissolution (p1 = guilde, p2 = métal versé, p3 = métal perdu faute de place)
+        'guild_founder_succeeded' => 'important', 'guild_founder_replaced' => 'important', 'guild_dissolved' => 'important',
     ];
 
     public const EVENTS_DAYS = 90;

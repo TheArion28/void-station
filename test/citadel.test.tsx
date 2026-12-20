@@ -48,6 +48,19 @@ const side = () => within(document.querySelector('.side') as HTMLElement)
 const hud = () => within(document.querySelector('.hud') as HTMLElement)
 
 describe('station de guilde, CITADEL (0.2-2)', () => {
+  it('dissolution en cours (0.2-5) : ni formulaire de don ni événement ; emblème à côté du titre', async () => {
+    const view = MEMBER()
+    ;(view.guild as Json).dissolving = true
+    ;(view.guild as Json).emblem = { symbol: 1, color: 7 }
+    view.event = { id: 7, status: 'open', active_snapshot: 3, effective_members: 3, metal_target: 500, analyses_target: 3, analyses_done: 1, my_analysis: false, expires_in: 86400, closed_at: null, unlocks: [] }
+    setup(view)
+    await openCitadel()
+    await waitFor(() => expect(side().getByText(/^Dissolution décidée par la modération/)).toBeTruthy())
+    expect(side().getByRole('img', { name: 'Emblème de la guilde : Étoile or' })).toBeTruthy()
+    expect(side().queryByLabelText('Quantité')).toBeNull()
+    expect(side().queryByRole('button', { name: /analyse/i })).toBeNull()
+  })
+
   it('guilde gelée (0.2-4) : le stock reste visible, mais ni formulaire de don ni événement', async () => {
     const view = MEMBER()
     ;(view.guild as Json).frozen = true

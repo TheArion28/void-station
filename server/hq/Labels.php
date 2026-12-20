@@ -42,9 +42,15 @@ final class Labels
         'hq.settings.view' => 'Consulter les réglages du jeu',
         'hq.settings.request' => 'Demander le changement d’un réglage du jeu (ressaisie, puis approbation par un autre compte)',
         'hq.settings.approve' => 'Approuver ou refuser le changement d’un réglage demandé par un autre compte',
+        'hq.guild.dissolve.request' => 'Demander la dissolution d’une guilde (ressaisie, motif, puis approbation par un autre compte)',
+        'hq.guild.dissolve.approve' => 'Approuver ou refuser la dissolution d’une guilde demandée par un autre compte',
     ];
 
-    private const GUILD_STATUS = ['active' => 'Active', 'frozen' => 'Gelée', 'dissolved' => 'Dissoute'];
+    private const GUILD_STATUS = ['active' => 'Active', 'frozen' => 'Gelée', 'dissolving' => 'Dissolution en cours', 'dissolved' => 'Dissoute'];
+    /** 0.2-5 : catalogue des emblèmes (mêmes numéros que le front) */
+    private const EMBLEM_SYMBOL = [1 => 'Étoile', 2 => 'Anneau', 3 => 'Comète', 4 => 'Engrenage', 5 => 'Bouclier', 6 => 'Flamme',
+        7 => 'Cristal', 8 => 'Croissant', 9 => 'Éclair', 10 => 'Œil', 11 => 'Ancre', 12 => 'Atome'];
+    private const EMBLEM_COLOR = [1 => 'ambre', 2 => 'cyan', 3 => 'émeraude', 4 => 'rubis', 5 => 'violet', 6 => 'argent', 7 => 'or', 8 => 'azur'];
     private const GUILD_MODE = ['open' => 'Libre', 'invite' => 'Sur invitation', 'request' => 'Sur demande'];
     private const GUILD_ROLE = ['founder' => 'Fondateur', 'officer' => 'Officier', 'member' => 'Membre'];
     private const GUILD_EVENT = ['open' => 'En cours', 'succeeded' => 'Réussi', 'failed' => 'Échoué'];
@@ -55,7 +61,8 @@ final class Labels
         'role_changed' => 'Changement de rôle', 'founder_transferred' => 'Transmission du rôle de fondateur', 'mode_changed' => 'Mode d’entrée',
         'dissolved' => 'Dissolution', 'event_opened' => 'Événement ouvert', 'event_succeeded' => 'Événement réussi',
         'event_failed' => 'Événement échoué', 'renamed' => 'Renommée par la modération', 'frozen' => 'Gelée par la modération',
-        'unfrozen' => 'Dégelée par la modération',
+        'unfrozen' => 'Dégelée par la modération', 'founder_succeeded' => 'Succession (fondateur absent)', 'emblem_set' => 'Emblème choisi',
+        'dissolving' => 'Dissolution approuvée par la modération',
     ];
     private const TUNABLE = [
         'guild_create_cost' => 'Coût de création d’une guilde (métal)',
@@ -68,6 +75,8 @@ final class Labels
         'guild_reactor_min_age_days' => 'Réacteur : âge minimal de la guilde (jours)',
         'guild_reactor_retry_hours' => 'Réacteur : délai avant un nouvel essai (heures)',
         'guild_reactor_storage_bonus' => 'Réacteur : stock ajouté en cas de réussite (métal)',
+        'guild_succession_days' => 'Succession : absence du fondateur avant remplacement (jours)',
+        'guild_share_min_days' => 'Dissolution : ancienneté minimale pour une part du stock (jours)',
     ];
     private const TUNABLE_STATUS = ['approved' => 'Appliqué', 'rejected' => 'Refusé', 'cancelled' => 'Retiré', 'stale' => 'Périmé (valeur changée entre-temps)'];
 
@@ -142,6 +151,8 @@ final class Labels
         'setting_same_value' => 'Le réglage a déjà cette valeur.',
         'setting_pending' => 'Une demande est déjà en attente pour ce réglage.',
         'setting_stale' => 'Le réglage a changé depuis la demande : rien n’a été écrit, la demande est périmée.',
+        'dissolve_pending' => 'Une dissolution est déjà demandée pour cette guilde.',
+        'dissolve_stale' => 'La guilde a été dissoute entre-temps : rien n’a été écrit, la demande est périmée.',
     ];
 
     private const BG_STATE = ['sealed' => 'Scellé (prêt à servir)', 'open' => 'OUVERT', 'used' => 'Consommé : rotation nécessaire'];
@@ -280,5 +291,14 @@ final class Labels
     public static function tunableStatus(string $s): string
     {
         return self::TUNABLE_STATUS[$s] ?? $s;
+    }
+
+    /** 0.2-5 : emblème lisible (« Comète émeraude ») ou « — » */
+    public static function emblem(mixed $symbol, mixed $color): string
+    {
+        if ($symbol === null || $color === null) {
+            return '—';
+        }
+        return (self::EMBLEM_SYMBOL[(int) $symbol] ?? '?') . ' ' . (self::EMBLEM_COLOR[(int) $color] ?? '?');
     }
 }

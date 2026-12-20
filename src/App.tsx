@@ -150,6 +150,7 @@ function Game() {
                 search={guild.search}
                 busy={guild.busy}
                 notice={guild.notice}
+                dissolution={guild.dissolution}
                 act={guild.act}
                 onSearch={(q) => void guild.find(q)}
                 username={game.username}

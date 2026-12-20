@@ -22,6 +22,7 @@ use App\Core\Logger;
 use App\Game\AccountPurge;
 use App\Game\Guild;
 use App\Game\GuildEvents;
+use App\Game\GuildLife;
 use App\Game\AdjustmentApplier;
 use App\Game\FaultActivator;
 use App\Game\Instability;
@@ -122,6 +123,16 @@ try {
 } catch (Throwable $ex) {
     $status = 'error';
     Logger::error('guild_events_failed', ['err' => $ex->getMessage()]);
+}
+
+// 0.2-5 : cycle de vie des guildes : dissolutions approuvees par le HQ (partage du stock), puis succession des fondateurs absents.
+// Etape independante ; chaque guilde dans sa propre transaction.
+try {
+    GuildLife::dissolveDue();
+    GuildLife::succeedDue();
+} catch (Throwable $ex) {
+    $status = 'error';
+    Logger::error('guild_life_failed', ['err' => $ex->getMessage()]);
 }
 
 // 0.2-1 : invitations et demandes de guilde echues (7 jours) passees en « expiree ». Etape independante.

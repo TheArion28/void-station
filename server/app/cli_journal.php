@@ -101,12 +101,22 @@ try {
             $eventNoInst = (int) Db::val(
                 "SELECT COUNT(*) FROM guild_events e WHERE e.status = 'succeeded' AND (SELECT COUNT(*) FROM guild_ledger_entries l
                    WHERE l.reason = 'reactor_install' AND l.guild_id = e.guild_id AND l.idem_key = CONCAT('greactor:', e.id)) <> 1");
+            // 0.2-5 : chaque part versee a un joueur vient d'une guilde dissoute dont le stock a ete vide (cle « gdis:<guilde>:guild »),
+            // sous la cle « gdis:<guilde>:<joueur> », et le total verse ne depasse jamais le stock vide.
+            $shareNoDiss = (int) Db::val(
+                "SELECT COUNT(*) FROM ledger_entries l LEFT JOIN guilds g ON l.ref_type = 'guild' AND g.id = l.ref_id AND g.status = 'dissolved'
+                   LEFT JOIN guild_ledger_entries e ON e.guild_id = g.id AND e.reason = 'dissolution' AND e.idem_key = CONCAT('gdis:', g.id, ':guild')
+                 WHERE l.reason = 'guild_dissolve_share' AND (e.id IS NULL OR l.idem_key <> CONCAT('gdis:', g.id, ':', l.user_id) OR l.delta <= 0)");
+            $shareOver = (int) Db::val(
+                "SELECT COUNT(*) FROM guild_ledger_entries e WHERE e.reason = 'dissolution' AND (SELECT COALESCE(SUM(l.delta), 0) FROM ledger_entries l
+                   WHERE l.reason = 'guild_dissolve_share' AND l.ref_type = 'guild' AND l.ref_id = e.guild_id) > -e.delta");
             $ok = $missing === 0 && $orphans === 0 && (int) $l['s'] === (int) $g['s']
                 && $calMissing === 0 && $calOrphans === 0 && $bonusMissing === 0 && $bonusOrphans === 0 && $endMissing === 0
-                && $guildNoRow === 0 && $guildNoDebit === 0 && $donNoCredit === 0 && $creditNoDon === 0 && $gl['bad'] === 0 && $instNoEvent === 0 && $eventNoInst === 0;
-            printf("%s depuis %s : registre %d ecriture(s) / %d metal ; faits %d / %d metal ; sans fait %d ; fait sans ecriture %d ; calibrations sans fait %d, fait sans ecriture %d ; primes sans fait %d, fait sans ecriture %d ; evenements clos sans fait de fin %d ; guildes : debit sans guilde %d, guilde sans debit %d ; dons sans credit %d, credit sans don %d ; registres de guilde %d dont %d en ecart ; installations sans evenement %d, evenement reussi sans installation %d\n",
+                && $guildNoRow === 0 && $guildNoDebit === 0 && $donNoCredit === 0 && $creditNoDon === 0 && $gl['bad'] === 0 && $instNoEvent === 0 && $eventNoInst === 0
+                && $shareNoDiss === 0 && $shareOver === 0;
+            printf("%s depuis %s : registre %d ecriture(s) / %d metal ; faits %d / %d metal ; sans fait %d ; fait sans ecriture %d ; calibrations sans fait %d, fait sans ecriture %d ; primes sans fait %d, fait sans ecriture %d ; evenements clos sans fait de fin %d ; guildes : debit sans guilde %d, guilde sans debit %d ; dons sans credit %d, credit sans don %d ; registres de guilde %d dont %d en ecart ; installations sans evenement %d, evenement reussi sans installation %d ; parts de dissolution sans guilde videe %d, guildes ayant verse plus que leur stock %d\n",
                 $ok ? 'OK' : 'ECART', $from, $l['n'], $l['s'], $g['n'], $g['s'], $missing, $orphans,
-                $calMissing, $calOrphans, $bonusMissing, $bonusOrphans, $endMissing, $guildNoRow, $guildNoDebit, $donNoCredit, $creditNoDon, $gl['guilds'], $gl['bad'], $instNoEvent, $eventNoInst);
+                $calMissing, $calOrphans, $bonusMissing, $bonusOrphans, $endMissing, $guildNoRow, $guildNoDebit, $donNoCredit, $creditNoDon, $gl['guilds'], $gl['bad'], $instNoEvent, $eventNoInst, $shareNoDiss, $shareOver);
             exit($ok ? 0 : 1);
         default:
             fwrite(STDERR, "usage : cli_journal.php cutoff | verify\n");

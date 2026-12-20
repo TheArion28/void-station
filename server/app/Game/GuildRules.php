@@ -21,14 +21,19 @@ final class GuildRules
         // 0.2-3 : restauration du réacteur (décisions du 19/12)
         'guild_reactor_base' => 300, 'guild_reactor_step' => 100, 'guild_reactor_days' => 7, 'guild_reactor_min_age_days' => 7,
         'guild_reactor_retry_hours' => 24, 'guild_reactor_storage_bonus' => 2500,
+        // 0.2-5 : succession du fondateur absent, ancienneté minimale pour une part du stock à la dissolution (décisions du 20/12)
+        'guild_succession_days' => 14, 'guild_share_min_days' => 7,
     ];
     /** Bornes de chaque réglage (les mêmes que les CHECK de game_tunables) */
     private const BOUNDS = [
         'guild_create_cost' => [0, 100000], 'guild_max_members' => [2, 100], 'guild_donation_daily_cap' => [1, 100000],
         'guild_metal_cap' => [100, 10000000], 'guild_reactor_base' => [1, 1000000], 'guild_reactor_step' => [0, 1000000],
         'guild_reactor_days' => [1, 60], 'guild_reactor_min_age_days' => [0, 365], 'guild_reactor_retry_hours' => [1, 720],
-        'guild_reactor_storage_bonus' => [0, 10000000],
+        'guild_reactor_storage_bonus' => [0, 10000000], 'guild_succession_days' => [7, 90], 'guild_share_min_days' => [0, 90],
     ];
+    /** 0.2-5 : emblème collectif, catalogue fixe (le front dessine chaque symbole et chaque couleur ; aucun texte des joueurs) */
+    public const EMBLEM_SYMBOLS = 12;
+    public const EMBLEM_COLORS = 8;
     /** Membres actifs retenus au plus pour l'objectif (cahier 7.2) */
     public const REACTOR_MAX_MEMBERS = 20;
     /** Analyses : une par membre actif retenu, 3 au plus */
@@ -48,7 +53,7 @@ final class GuildRules
 
     /** Actions possibles par rôle (table fermée) */
     private const CAN = [
-        'founder' => ['invite', 'answer', 'cancel', 'kick_member', 'kick_officer', 'set_role', 'transfer', 'set_mode', 'install'],
+        'founder' => ['invite', 'answer', 'cancel', 'kick_member', 'kick_officer', 'set_role', 'transfer', 'set_mode', 'install', 'set_emblem'],
         'officer' => ['invite', 'answer', 'cancel', 'kick_member', 'install'],
         'member' => [],
     ];
@@ -169,5 +174,52 @@ final class GuildRules
     {
         $eff = max(1, min($active, self::REACTOR_MAX_MEMBERS));
         return ['effective' => $eff, 'metal' => $base + $step * ($eff - 1), 'analyses' => min($eff, self::REACTOR_MAX_ANALYSES)];
+    }
+
+    /** 0.2-5 : emblème du catalogue : symbole 1 à 12 et couleur 1 à 8, entiers JSON (pas « 3 », pas 3.0). */
+    public static function validEmblem(mixed $symbol, mixed $color): bool
+    {
+        return is_int($symbol) && $symbol >= 1 && $symbol <= self::EMBLEM_SYMBOLS
+            && is_int($color) && $color >= 1 && $color <= self::EMBLEM_COLORS;
+    }
+
+    /**
+     * 0.2-5 : partage du stock à la dissolution, en parts égales arrondies vers le bas entre $eligible membres.
+     * Aucun membre éligible : rien n'est partagé, tout le stock est perdu.
+     * @return array{share:int, remainder:int}
+     */
+    public static function shares(int $stock, int $eligible): array
+    {
+        $stock = max(0, $stock);
+        if ($eligible < 1) {
+            return ['share' => 0, 'remainder' => $stock];
+        }
+        $share = intdiv($stock, $eligible);
+        return ['share' => $share, 'remainder' => $stock - $share * $eligible];
+    }
+
+    /**
+     * 0.2-5 : part réellement versée à un membre : ce qui rentre dans la place libre de son stock ; le reste est perdu.
+     * @return array{credit:int, lost:int}
+     */
+    public static function fit(int $share, int $balance, int $capacity): array
+    {
+        $credit = max(0, min($share, $capacity - $balance));
+        return ['credit' => $credit, 'lost' => max(0, $share) - $credit];
+    }
+
+    /**
+     * 0.2-5 : clés d'idempotence de la dissolution. Les deux registres exigent 8 caractères au moins : « gdis:91 » (7) a été
+     * refusé en production (invalid_amount). La clé du stock porte donc un suffixe fixe ; celle d'une part, le numéro du joueur.
+     * Plus petits cas : « gdis:1:guild » (12) et « gdis:1:1 » (8).
+     */
+    public static function dissolveKey(int $gid): string
+    {
+        return 'gdis:' . $gid . ':guild';
+    }
+
+    public static function shareKey(int $gid, int $uid): string
+    {
+        return 'gdis:' . $gid . ':' . $uid;
     }
 }

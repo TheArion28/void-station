@@ -136,7 +136,9 @@ if ($hq) {
         $deny("hq_tunable_requests : modification de $c refusee", fn() => Db::exec("UPDATE hq_tunable_requests SET $c = $c WHERE id = 0"));
     }
     $deny('hq_tunable_requests : suppression refusee', fn() => Db::exec('DELETE FROM hq_tunable_requests WHERE id = 0'));
-    $n = (int) Db::val("SELECT COUNT(*) FROM hq_permissions WHERE slug LIKE 'hq.guild.%' OR slug LIKE 'hq.settings.%'");
+    // Les 5 permissions de 020 par leur nom (0.2-5 en ajoute deux autres en hq.guild.dissolve.*, comptees par test-grants-021)
+    $n = (int) Db::val("SELECT COUNT(*) FROM hq_permissions WHERE slug IN ('hq.guild.view', 'hq.guild.moderate', 'hq.settings.view',
+        'hq.settings.request', 'hq.settings.approve')");
     $report('permissions : 5 nouvelles (guildes et reglages)', $n === 5, $n . ' trouvee(s)');
 } else {
     $deny('hq_tunable_requests : lecture refusee au jeu', fn() => Db::all('SELECT 1 FROM hq_tunable_requests LIMIT 0'));

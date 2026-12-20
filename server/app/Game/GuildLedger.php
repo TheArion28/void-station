@@ -17,7 +17,7 @@ use DateTimeZone;
  */
 final class GuildLedger
 {
-    public const REASONS = ['donation', 'reactor_install'];
+    public const REASONS = ['donation', 'reactor_install', 'dissolution']; // 0.2-5 : stock vidé à la dissolution
     private const GENESIS = '0000000000000000000000000000000000000000000000000000000000000000';
 
     /** Crée le stock de la guilde s'il manque (droit d'insertion seulement ; INSERT IGNORE est compatible avec les droits). */

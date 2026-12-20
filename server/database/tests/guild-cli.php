@@ -6,6 +6,7 @@ declare(strict_types=1);
  *   php guild-cli.php create UID NOM MODE      (passe par la station : relais, registre)
  *   php guild-cli.php join|request UID GUILDE  |  invite UID PSEUDO  |  answer UID DEMANDE 1|0  |  cancel UID DEMANDE
  *   php guild-cli.php leave UID  |  kick|transfer UID CIBLE  |  role UID CIBLE officer|member  |  mode UID MODE  |  view UID
+ *   php guild-cli.php emblem UID SYMBOLE COULEUR   (0.2-5 ; valeurs JSON : 3, "3", 3.0)
  */
 if (PHP_SAPI !== 'cli') {
     http_response_code(404);
@@ -38,6 +39,8 @@ try {
         'mode' => Guild::setMode($uid, (string) $a[3]),
         'view' => Guild::view($uid),
         'expire' => Guild::expire(),
+        // 0.2-5 : symbole et couleur en JSON (3, "3", 3.0...) pour essayer aussi les types refuses
+        'emblem' => Guild::setEmblem($uid, json_decode((string) ($a[3] ?? 'null')), json_decode((string) ($a[4] ?? 'null'))),
         default => throw new RuntimeException('commande inconnue'),
     };
     echo 'OK ' . json_encode($r, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n";

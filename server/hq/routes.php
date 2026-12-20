@@ -78,6 +78,11 @@ Router::get('/guildes/{id}', [GuildsController::class, 'show'], ['staff', 'perm:
 Router::post('/guildes/{id}/renommer', [GuildsController::class, 'rename'], ['staff', 'perm:hq.guild.moderate']);
 Router::post('/guildes/{id}/geler', [GuildsController::class, 'freeze'], ['staff', 'perm:hq.guild.moderate']);
 Router::post('/guildes/{id}/degeler', [GuildsController::class, 'unfreeze'], ['staff', 'perm:hq.guild.moderate']);
+// 0.2-5 : dissolution par la moderation (classe C) : demande depuis la fiche, decision par un autre compte
+Router::post('/guildes/{id}/dissoudre', [GuildsController::class, 'dissolve'], ['staff', 'perm:hq.guild.dissolve.request']);
+Router::get('/dissolutions/{id}/decision', [GuildsController::class, 'dissolveDecisionForm'], ['staff', 'perm:hq.guild.dissolve.approve']);
+Router::post('/dissolutions/{id}/decision', [GuildsController::class, 'dissolveDecide'], ['staff', 'perm:hq.guild.dissolve.approve']);
+Router::post('/dissolutions/{id}/retirer', [GuildsController::class, 'dissolveCancel'], ['staff', 'perm:hq.guild.dissolve.request']);
 
 // Reglages du jeu (0.2-4), classe C : un compte demande, un AUTRE approuve ; l'ecriture verifie que la valeur n'a pas change.
 Router::get('/reglages', [SettingsController::class, 'index'], ['staff', 'perm:hq.settings.view']);

@@ -20,6 +20,7 @@ foreach ([
     \Hq\Controllers\SettingsController::class,
     \Hq\Security\GuildModeration::class,
     \Hq\Security\TunableRequests::class,
+    \Hq\Security\GuildDissolutions::class,
     \Hq\Security\AdjustmentRequests::class,
     \Hq\Security\EconomyStats::class,
     \Hq\Security\FaultRequests::class,
@@ -68,6 +69,7 @@ foreach ([
     \App\Game\GuildBank::class,
     // 0.2-3 : evenement de guilde
     \App\Game\GuildEvents::class,
+    \App\Game\GuildLife::class,
 ] as $class) {
     try {
         if (!class_exists($class)) {

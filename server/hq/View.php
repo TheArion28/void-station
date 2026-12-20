@@ -40,6 +40,7 @@ final class View
         'guild' => 'Guilde',
         'settings' => 'Réglages du jeu',
         'setting_decision' => 'Décision sur un réglage',
+        'guild_dissolve_decision' => 'Décision sur une dissolution',
     ];
 
     public static function render(string $template, array $vars = [], int $status = 200): string

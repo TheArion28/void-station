@@ -25,7 +25,9 @@ final class Ledger
     // Liste blanche PHP : le motif est un VARCHAR en base, aucune migration.
     // 0.2-1 : « guild_create » (creation d'une guilde, debit ; ref = guild/<numero>).
     // 0.2-2 : « guild_donation » (don a la guilde, debit ; meme cle que le credit du registre de la guilde).
-    public const REASONS = ['initial_grant', 'repair_relay', 'extraction', 'adjustment', 'calibration', 'event_bonus', 'guild_create', 'guild_donation'];
+    public const REASONS = ['initial_grant', 'repair_relay', 'extraction', 'adjustment', 'calibration', 'event_bonus', 'guild_create', 'guild_donation',
+        // 0.2-5 : part du stock d'une guilde dissoute (ref guild:<numéro>, une écriture par joueur et par guilde)
+        'guild_dissolve_share'];
     public const ACTORS = ['system', 'player', 'staff'];
 
     private const GENESIS = '0000000000000000000000000000000000000000000000000000000000000000';

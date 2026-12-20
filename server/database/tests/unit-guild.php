@@ -141,5 +141,37 @@ $check('duree : 0 jour refuse -> 7', 7, R::setting('guild_reactor_days', 0));
 $check('duree : 61 jours refuse -> 7', 7, R::setting('guild_reactor_days', 61));
 $check('age minimal : 0 accepte (essai)', 0, R::setting('guild_reactor_min_age_days', 0));
 
+// ---- 0.2-5 : succession, partage du stock a la dissolution, embleme
+$check('reglage guild_succession_days : 14 par defaut', 14, R::setting('guild_succession_days', null));
+$check('succession : 6 jours refuse (borne 7) -> 14', 14, R::setting('guild_succession_days', 6));
+$check('succession : 90 jours accepte', 90, R::setting('guild_succession_days', 90));
+$check('reglage guild_share_min_days : 7 par defaut', 7, R::setting('guild_share_min_days', null));
+$check('anciennete : 0 accepte', 0, R::setting('guild_share_min_days', 0));
+$check('anciennete : 91 refuse -> 7', 7, R::setting('guild_share_min_days', 91));
+$check('partage : 1000 entre 3 -> 333 chacun, reste 1', ['share' => 333, 'remainder' => 1], R::shares(1000, 3));
+$check('partage : 1000 entre 1 -> tout', ['share' => 1000, 'remainder' => 0], R::shares(1000, 1));
+$check('partage : 2 entre 3 -> 0 chacun, reste 2 (arrondi vers le bas)', ['share' => 0, 'remainder' => 2], R::shares(2, 3));
+$check('partage : aucun eligible -> tout est perdu', ['share' => 0, 'remainder' => 750], R::shares(750, 0));
+$check('partage : stock vide', ['share' => 0, 'remainder' => 0], R::shares(0, 4));
+$check('partage : stock negatif (impossible) -> 0', ['share' => 0, 'remainder' => 0], R::shares(-5, 2));
+$check('place : part 333, solde 150, capacite 200 -> 50 verses, 283 perdus', ['credit' => 50, 'lost' => 283], R::fit(333, 150, 200));
+$check('place : tout rentre', ['credit' => 40, 'lost' => 0], R::fit(40, 100, 200));
+$check('place : stock plein -> rien', ['credit' => 0, 'lost' => 40], R::fit(40, 200, 200));
+$check('place : au-dessus de la capacite (impossible) -> rien, jamais negatif', ['credit' => 0, 'lost' => 40], R::fit(40, 250, 200));
+$check('place : part nulle', ['credit' => 0, 'lost' => 0], R::fit(0, 10, 200));
+$check('embleme : (1, 1) et (12, 8) acceptes', [true, true], [R::validEmblem(1, 1), R::validEmblem(12, 8)]);
+$check('embleme : hors catalogue refuse (0, 13, couleur 9)', [false, false, false], [R::validEmblem(0, 1), R::validEmblem(13, 1), R::validEmblem(1, 9)]);
+$check('embleme : texte ou decimal refuse ("3", 3.0, null)', [false, false, false], [R::validEmblem('3', 1), R::validEmblem(3.0, 1), R::validEmblem(3, null)]);
+$check('embleme : le fondateur seul le choisit', [true, false, false], [R::can('founder', 'set_emblem'), R::can('officer', 'set_emblem'), R::can('member', 'set_emblem')]);
+
+// 0.2-5-bis : cles de dissolution valides pour les DEUX registres meme avec les plus petits numeros (« gdis:91 » refuse en
+// production : moins de 8 caracteres). Meme expression que Ledger::apply et GuildLedger::applyLocked.
+$kre = '/^[A-Za-z0-9:_.-]{8,64}$/';
+$check('cle du stock : guilde 1 et guilde 91 acceptees par le registre', [1, 1], [preg_match($kre, R::dissolveKey(1)), preg_match($kre, R::dissolveKey(91))]);
+$check('cle d\'une part : guilde 1, joueur 1 acceptee', 1, preg_match($kre, R::shareKey(1, 1)));
+$check('cles du stock et d\'une part toujours differentes', true, R::dissolveKey(1) !== R::shareKey(1, 1));
+$check('cle du stock : forme attendue par cli_journal verify', 'gdis:91:guild', R::dissolveKey(91));
+$check('cle d\'une part : forme attendue par cli_journal verify', 'gdis:91:5', R::shareKey(91, 5));
+
 echo '=== Resultat : ' . $ok . ' OK, ' . $ko . " ECHEC\n";
 exit($ko === 0 ? 0 : 1);

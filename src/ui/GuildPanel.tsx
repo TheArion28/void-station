@@ -2,6 +2,8 @@ import { useState, type FormEvent } from 'react'
 import type { ApiResult, GuildInfo, GuildLogEntry, GuildMember, GuildMode, GuildSearch, GuildView, StationState } from '../api/client'
 import { api } from '../api/client'
 import { t, tf, type StringId } from '../i18n/t'
+import Emblem from './Emblem'
+import { EMBLEM_COLORS, EMBLEM_SYMBOLS, colorName, symbolName } from './emblemCatalog'
 
 type Act = (call: () => Promise<ApiResult<GuildView>>) => Promise<boolean>
 
@@ -11,6 +13,8 @@ type Props = {
   search: GuildSearch | null
   busy: boolean
   notice: StringId | null
+  // 0.2-5 : partage reçu au départ du dernier membre (null sinon)
+  dissolution?: { paid: number; lost: number } | null
   act: Act
   onSearch: (q: string) => void
   username: string | null
@@ -23,7 +27,7 @@ const ROLE_TEXT: Record<GuildMember['role'], StringId> = { founder: 'guild.role.
 function logText(e: GuildLogEntry): string {
   const vars = { actor: e.actor ?? t('guild.someone'), target: e.target ?? t('guild.someone') }
   const id = `guild.log.${e.action}`
-  const known = ['created', 'joined', 'accepted', 'left', 'kicked', 'invited', 'requested', 'declined', 'cancelled', 'role_changed', 'founder_transferred', 'mode_changed', 'dissolved', 'renamed', 'frozen', 'unfrozen']
+  const known = ['created', 'joined', 'accepted', 'left', 'kicked', 'invited', 'requested', 'declined', 'cancelled', 'role_changed', 'founder_transferred', 'mode_changed', 'dissolved', 'renamed', 'frozen', 'unfrozen', 'founder_succeeded', 'emblem_set', 'dissolving']
   return known.includes(e.action) ? tf(id as StringId, vars) : t('guild.log.other')
 }
 
@@ -32,7 +36,7 @@ function logText(e: GuildLogEntry): string {
  * le serveur décide du coût, de la limite et des droits. Les boutons affichés suivent la liste « can » donnée par le serveur.
  * Les actions qui retirent quelqu'un ou cèdent un rôle demandent une confirmation (second clic).
  */
-export default function GuildPanel({ view, station, search, busy, notice, act, onSearch, username }: Props) {
+export default function GuildPanel({ view, station, search, busy, notice, dissolution, act, onSearch, username }: Props) {
   const g = view.guild
   const invites = view.invites.length
   return (
@@ -41,13 +45,19 @@ export default function GuildPanel({ view, station, search, busy, notice, act, o
         {t('guild.title')}
         {g ? ` : ${g.name}` : invites > 0 ? ` (${invites})` : ''}
       </summary>
+      {!g && dissolution && (
+        <p className="card-ok" role="status">
+          {dissolution.paid > 0 ? tf('guild.dissolved.paid', { n: dissolution.paid }) : t('guild.dissolved.none')}
+          {dissolution.lost > 0 && ` ${tf('guild.dissolved.lost', { n: dissolution.lost })}`}
+        </p>
+      )}
       {g ? <Member g={g} busy={busy} act={act} username={username} /> : <Outside view={view} station={station} search={search} busy={busy} act={act} onSearch={onSearch} />}
       {notice && <p className={notice === 'guild.done' ? 'card-ok' : 'card-error'} role={notice === 'guild.done' ? 'status' : 'alert'}>{t(notice)}</p>}
     </details>
   )
 }
 
-function Outside({ view, station, search, busy, act, onSearch }: Omit<Props, 'notice' | 'username'>) {
+function Outside({ view, station, search, busy, act, onSearch }: Omit<Props, 'notice' | 'username' | 'dissolution'>) {
   const [name, setName] = useState('')
   const [mode, setMode] = useState<GuildMode>('invite')
   const [q, setQ] = useState('')
@@ -173,6 +183,13 @@ function Member({ g, busy, act, username }: { g: GuildInfo; busy: boolean; act: 
   return (
     <>
       {g.frozen && <p className="card-error" role="status">{t('guild.frozen')}</p>}
+      {g.dissolving && <p className="card-error" role="status">{t('guild.dissolving')}</p>}
+      {g.emblem && (
+        <p className="guild-emblem">
+          <Emblem symbol={g.emblem.symbol} color={g.emblem.color} />
+        </p>
+      )}
+      {can('set_emblem') && <EmblemPicker g={g} busy={busy} act={act} />}
       <p className="card-note">{tf('guild.members', { n: g.members.length, max: g.max_members })} · {t(MODE_TEXT[g.mode])} · {t(ROLE_TEXT[g.role])}</p>
       <ul className="guild-list" aria-label={t('guild.title')}>
         {g.members.map((m) => {
@@ -254,13 +271,45 @@ function Member({ g, busy, act, username }: { g: GuildInfo; busy: boolean; act: 
         </details>
       )}
 
-      {g.role === 'founder' && !alone ? (
+      {g.dissolving ? null : g.role === 'founder' && !alone ? (
         <p className="card-note">{t('guild.leave.founder')}</p>
       ) : (
+        <>
+        {g.role === 'founder' && <p className="card-note">{t(g.frozen ? 'guild.dissolve.frozen' : 'guild.dissolve.share')}</p>}
         <button type="button" className="link-btn" disabled={busy} onClick={() => confirm('leave', () => api.guildLeave())}>
           {label('leave', t(g.role === 'founder' ? 'guild.dissolve' : 'guild.leave'))}
         </button>
+        </>
       )}
     </>
+  )
+}
+
+/** 0.2-5 : choix de l'emblème collectif (fondateur, après la restauration du réacteur). Deux numéros du catalogue, rien d'autre. */
+function EmblemPicker({ g, busy, act }: { g: GuildInfo; busy: boolean; act: Act }) {
+  const [symbol, setSymbol] = useState(g.emblem?.symbol ?? 1)
+  const [color, setColor] = useState(g.emblem?.color ?? 1)
+  const same = g.emblem !== null && g.emblem.symbol === symbol && g.emblem.color === color
+  const range = (n: number) => Array.from({ length: n }, (_, i) => i + 1)
+  return (
+    <details className="guild-emblem-pick">
+      <summary>{t(g.emblem ? 'emblem.change' : 'emblem.choose')}</summary>
+      <div className="guild-row">
+        <label className="field">
+          <span>{t('emblem.symbol')}</span>
+          <select value={symbol} onChange={(e) => setSymbol(Number(e.target.value))}>
+            {range(EMBLEM_SYMBOLS).map((n) => <option key={n} value={n}>{symbolName(n)}</option>)}
+          </select>
+        </label>
+        <label className="field">
+          <span>{t('emblem.color')}</span>
+          <select value={color} onChange={(e) => setColor(Number(e.target.value))}>
+            {range(EMBLEM_COLORS).map((n) => <option key={n} value={n}>{colorName(n)}</option>)}
+          </select>
+        </label>
+        <Emblem symbol={symbol} color={color} decorative />
+        <button type="button" className="small-btn" disabled={busy || same} onClick={() => void act(() => api.guildEmblem(symbol, color))}>{t('emblem.save')}</button>
+      </div>
+    </details>
   )
 }

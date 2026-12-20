@@ -17,8 +17,8 @@ command -v runuser >/dev/null || { echo "runuser introuvable - STOP"; exit 1; }
 [ "$(php $D/check-load.php 2>&1)" = OK ] || { echo "check-load.php : une classe ne se charge pas - STOP"; exit 1; }
 
 UNITS="unit-energy unit-energy-pause unit-economy unit-station unit-hq unit-alerts unit-instability unit-ban unit-guild"
-GRANTS="011 012h 013 014 015 016 017 018 019 020"
-SUITES="test-8 test-9a test-10a test-10 test-10b test-11a test-11b test-12 test-12b test-12c test-12d test-13 test-15 test-16 test-17 test-18 test-19 test-20 test-21"
+GRANTS="011 012h 013 014 015 016 017 018 019 020 021"
+SUITES="test-8 test-9a test-10a test-10 test-10b test-11a test-11b test-12 test-12b test-12c test-12d test-13 test-15 test-16 test-17 test-18 test-19 test-20 test-21 test-22"
 SECOURS=0; PICK=()
 for a in "$@"; do case "$a" in --avec-secours) SECOURS=1 ;; *) PICK+=("$a") ;; esac; done
 [ "$SECOURS" = 1 ] && SUITES="$SUITES test-14"

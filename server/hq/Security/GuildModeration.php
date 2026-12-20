@@ -23,7 +23,7 @@ final class GuildModeration
     private static function load(int $gid): array
     {
         $g = Db::one('SELECT name, status FROM guilds WHERE id = ?', [$gid]);
-        if ($g === null || $g['status'] === 'dissolved') {
+        if ($g === null || !in_array($g['status'], ['active', 'frozen'], true)) { // 0.2-5 : ni dissoute, ni en dissolution
             throw new HqException('guild_invalid');
         }
         return $g;

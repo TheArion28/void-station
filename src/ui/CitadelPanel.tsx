@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { api, type ApiResult, type GuildView, type StationState } from '../api/client'
 import { t, tf, type StringId } from '../i18n/t'
 import GuildEventBlock from './GuildEventBlock'
+import Emblem from './Emblem'
 
 type Props = {
   view: GuildView | null
@@ -64,7 +65,9 @@ export default function CitadelPanel({ view, station, busy, notice, act, onBack 
 
   return (
     <section className="side card" aria-labelledby="citadel-title">
-      <h2 id="citadel-title" className="card-title">{t('citadel.title')} : {g.name}</h2>
+      <h2 id="citadel-title" className="card-title">
+        {g.emblem && <Emblem symbol={g.emblem.symbol} color={g.emblem.color} size={22} />} {t('citadel.title')} : {g.name}
+      </h2>
       <dl className="stats">
         <dt>{t('citadel.stock')}</dt>
         <dd>
@@ -76,8 +79,8 @@ export default function CitadelPanel({ view, station, busy, notice, act, onBack 
       </dl>
       {station && <p className="card-note">{tf('citadel.mine', { n: station.metal })}</p>}
 
-      {g.frozen ? (
-        <p className="card-error" role="status">{t('guild.frozen')}</p>
+      {g.frozen || g.dissolving ? (
+        <p className="card-error" role="status">{t(g.dissolving ? 'guild.dissolving' : 'guild.frozen')}</p>
       ) : (
       <form onSubmit={submit} aria-label={t('citadel.donate.title')}>
         <h3 className="card-sub">{t('citadel.donate.title')}</h3>
@@ -106,7 +109,7 @@ export default function CitadelPanel({ view, station, busy, notice, act, onBack 
       )}
       {notice && <p className={notice === 'guild.done' ? 'card-ok' : 'card-error'} role={notice === 'guild.done' ? 'status' : 'alert'}>{t(notice)}</p>}
 
-      {view?.event && !g.frozen && (
+      {view?.event && !g.frozen && !g.dissolving && (
         <GuildEventBlock event={view.event} stock={c.metal} canInstall={g.can.includes('install')} busy={busy} act={act} />
       )}
 
