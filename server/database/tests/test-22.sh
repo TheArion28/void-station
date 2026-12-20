@@ -332,7 +332,8 @@ check "en dissolution : quitter attend la fin du partage (guild_dissolving)" "ER
 check "en dissolution : la vue le dit et ne propose aucune action" "oui/oui" "$(yn grep -q '"dissolving":true' <<<"$($GCLI view $J)")/$(yn grep -q '"can":\[\]' <<<"$($GCLI view $J)")"
 check "en dissolution : la succession ne s'y applique pas" "null" "$(seen_ago $F '30 DAY'; life "succeedOne($GH2)")"
 req GET "/guildes/$GH2" "$CAK"
-check "HQ : la fiche annonce la dissolution en cours, plus de bloc de moderation" "200/oui/0" "$CODE/$(yn has 'Dissolution approuvée')/$(grep -c '?action=rename' $BODY)"
+check "HQ : la fiche annonce la dissolution en cours, une seule fois (0.2-6), plus de bloc de moderation" "200/oui/1/0" \
+  "$CODE/$(yn has 'Dissolution approuvée')/$(grep -c 'dissout la guilde dans la minute' $BODY)/$(grep -c '?action=rename' $BODY)"
 check "declencheur : le HQ ne remet pas la guilde active (1644)" 1644 "$(hphp 'try{App\Core\Db::exec("UPDATE guilds SET status = '"'"'active'"'"' WHERE id = '$GH2'");echo "ACCEPTE";}catch(PDOException $e){echo $e->errorInfo[1];}')"
 check "declencheur : le jeu ne la remet pas active non plus (1644)" 1644 "$(gphp 'try{App\Core\Db::exec("UPDATE guilds SET status = '"'"'active'"'"' WHERE id = '$GH2'");echo "ACCEPTE";}catch(PDOException $e){echo $e->errorInfo[1];}')"
 check "declencheur : le jeu ne met pas une autre guilde en dissolution (1644)" 1644 "$(gphp 'try{App\Core\Db::exec("UPDATE guilds SET status = '"'"'dissolving'"'"' WHERE id = '$GS'");echo "ACCEPTE";}catch(PDOException $e){echo $e->errorInfo[1];}')"

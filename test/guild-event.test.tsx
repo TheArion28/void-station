@@ -45,6 +45,18 @@ async function openCitadel() {
 }
 
 describe('événement de guilde : restauration du réacteur (0.2-3)', () => {
+  it('0.2-6 : après un don, une analyse affiche le message générique (le « Don enregistré » ne reste pas)', async () => {
+    setup(VIEW('member', EVENT()))
+    const { user, box } = await openCitadel()
+    const side = within(document.querySelector('.side') as HTMLElement)
+    await user.type(side.getByLabelText('Quantité'), '10')
+    await user.click(side.getByRole('button', { name: 'Donner 10 métal' }))
+    await user.click(side.getByRole('button', { name: 'Confirmer : 10 métal de votre station vont à la guilde' }))
+    await waitFor(() => expect(side.getByRole('status').textContent).toBe('Don enregistré : 10 métal.'))
+    await user.click(box.getByRole('button', { name: 'Faire mon analyse' }))
+    await waitFor(() => expect(side.getByRole('status').textContent).toBe('C’est fait.'))
+  })
+
   it('membre : objectif figé affiché, progression, temps restant ; analyse sans corps ; pas d’installation', async () => {
     const mock = setup(VIEW('member', EVENT()))
     const { user, box } = await openCitadel()

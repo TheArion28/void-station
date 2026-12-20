@@ -6,6 +6,7 @@ namespace App\Security;
 use App\Core\Db;
 use App\Core\Logger;
 use App\Core\Session;
+use PDOException;
 
 /** Authentification des joueurs (profil « game »). Les comptes staff du HQ arrivent à l'étape 10. */
 final class Auth
@@ -38,7 +39,11 @@ final class Auth
             return null;
         }
         if (!self::$loaded) {
-            $row = Db::one("SELECT id, username, pw_version FROM users WHERE id = ? AND status = 'active'", [$id]);
+            $row = Db::one(
+                "SELECT id, username, pw_version, (last_seen_at IS NULL OR last_seen_at < UTC_TIMESTAMP() - INTERVAL 1 HOUR) AS seen_due
+                 FROM users WHERE id = ? AND status = 'active'",
+                [$id]
+            );
             if ($row !== null && (!isset($_SESSION['pwv']) || (int) $_SESSION['pwv'] !== (int) $row['pw_version'])) {
                 $row = null;
             }
@@ -46,14 +51,22 @@ final class Auth
             self::$loaded = true;
             if ($row === null) {
                 unset($_SESSION['uid'], $_SESSION['pwv']);
-            } else {
-                // 0.2-5 : présence du joueur (succession des guildes) : au plus une écriture par heure et par joueur
-                Db::exec(
-                    'UPDATE users SET last_seen_at = UTC_TIMESTAMP()
-                     WHERE id = ? AND (last_seen_at IS NULL OR last_seen_at < UTC_TIMESTAMP() - INTERVAL 1 HOUR)',
-                    [(int) $row['id']]
-                );
+            } elseif ((int) $row['seen_due'] === 1) {
+                // 0.2-5 : présence du joueur (succession des guildes) : au plus une écriture par heure et par joueur.
+                // 0.2-6 : écriture seulement quand elle est due (avant, l'UPDATE verrouillait la ligne du joueur à CHAQUE requête et
+                // pouvait s'interbloquer avec un don simultané du même joueur : réponse 500). Une présence non écrite n'empêche
+                // jamais de jouer : elle sera écrite à la requête suivante.
+                try {
+                    Db::exec(
+                        'UPDATE users SET last_seen_at = UTC_TIMESTAMP()
+                         WHERE id = ? AND (last_seen_at IS NULL OR last_seen_at < UTC_TIMESTAMP() - INTERVAL 1 HOUR)',
+                        [(int) $row['id']]
+                    );
+                } catch (PDOException $ex) {
+                    Logger::warning('presence_write_skipped', ['user' => (int) $row['id'], 'code' => (int) ($ex->errorInfo[1] ?? 0)]);
+                }
             }
+            unset(self::$user['seen_due']);
         }
         return self::$user;
     }

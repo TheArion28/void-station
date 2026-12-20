@@ -127,7 +127,13 @@ final class GuildController
         $this->run(function (int $uid): array {
             $d = Guild::leave($uid);
             // 0.2-5 : guilde dissoute par ce départ : ce qui a été versé et perdu (entiers seulement)
-            return Guild::view($uid) + ['dissolution' => $d === null ? null : ['paid' => $d['paid'], 'lost' => $d['lost']]];
+            $out = Guild::view($uid) + ['dissolution' => $d === null ? null : ['paid' => $d['paid'], 'lost' => $d['lost']]];
+            // 0.2-6 : la part versée change le stock du joueur : la station relue part avec la réponse, comme après une création ou
+            // un don (sinon l'écran garde l'ancien solde jusqu'à la lecture suivante)
+            if ($d !== null) {
+                $out['station'] = Station::run($uid, 'state');
+            }
+            return $out;
         });
     }
 

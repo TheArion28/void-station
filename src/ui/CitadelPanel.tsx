@@ -33,6 +33,13 @@ export default function CitadelPanel({ view, station, busy, notice, act, onBack 
   const c = view?.citadel ?? null
   const [amount, setAmount] = useState('')
   const [pending, setPending] = useState<{ n: number; id: string } | null>(null)
+  // 0.2-6 : quantité du dernier don accepté, pour un message précis (« Don enregistré : N métal. ») au lieu de « C'est fait. »
+  const [gift, setGift] = useState<number | null>(null)
+  // Toute autre action (analyse, installation) efface ce souvenir : son message reste le message générique
+  const actOther: Props['act'] = (call) => {
+    setGift(null)
+    return act(call)
+  }
 
   if (!g || !c) {
     return (
@@ -55,11 +62,13 @@ export default function CitadelPanel({ view, station, busy, notice, act, onBack 
       return
     }
     const p = pending
+    setGift(null)
     // Échec (réseau, serveur) : la confirmation reste armée avec le MÊME identifiant ; renvoyer ne peut pas donner deux fois
     void act(() => api.guildDonate(p.n, p.id)).then((ok) => {
       if (!ok) return
       setPending(null)
       setAmount('')
+      setGift(p.n)
     })
   }
 
@@ -107,10 +116,14 @@ export default function CitadelPanel({ view, station, busy, notice, act, onBack 
         )}
       </form>
       )}
-      {notice && <p className={notice === 'guild.done' ? 'card-ok' : 'card-error'} role={notice === 'guild.done' ? 'status' : 'alert'}>{t(notice)}</p>}
+      {notice && (
+        <p className={notice === 'guild.done' ? 'card-ok' : 'card-error'} role={notice === 'guild.done' ? 'status' : 'alert'}>
+          {notice === 'guild.done' && gift !== null ? tf('citadel.donate.done', { n: gift }) : t(notice)}
+        </p>
+      )}
 
       {view?.event && !g.frozen && !g.dissolving && (
-        <GuildEventBlock event={view.event} stock={c.metal} canInstall={g.can.includes('install')} busy={busy} act={act} />
+        <GuildEventBlock event={view.event} stock={c.metal} canInstall={g.can.includes('install')} busy={busy} act={actOther} />
       )}
 
       {c.contributions.length > 0 && (

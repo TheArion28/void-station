@@ -107,8 +107,9 @@ final class Journal
             if ($code === 1062) {
                 return; // déjà enregistré : idempotent
             }
-            if ($code === 1213 || $code === 1205) {
-                throw $ex; // transaction déjà annulée par MariaDB : l'appelant rejoue
+            // 0.2-6 : 1020 aussi (instantané dépassé) : l'avaler laisserait une écriture du registre sans son fait
+            if ($code === 1213 || $code === 1205 || $code === 1020) {
+                throw $ex; // transaction déjà annulée par MariaDB (ou instantané dépassé) : l'appelant rejoue
             }
             Logger::error('journal_write_failed', ['code' => $code, 'err' => mb_substr($ex->getMessage(), 0, 200)]);
         } catch (Throwable $ex) {

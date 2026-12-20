@@ -251,8 +251,9 @@ final class GuildsController
             Flash::set(Labels::error($ex->errorCode));
             redirect('/guildes/' . $gid);
         }
+        // 0.2-6 : la fiche affiche déjà l'état « dissolution approuvée » (bandeau) : le message ne le répète pas mot pour mot
         Flash::set($decision === 'approve'
-            ? 'Dissolution approuvée : le jeu partage le stock et dissout la guilde dans la minute.'
+            ? 'Votre approbation est enregistrée.'
             : 'Demande de dissolution refusée.');
         redirect('/guildes/' . $gid);
     }

@@ -79,7 +79,7 @@ final class Station
                 if ($pdo->inTransaction()) {
                     $pdo->rollBack();
                 }
-                if ($try < 3 && self::retryable($ex)) {
+                if ($try < 5 && self::retryable($ex)) { // 0.2-6 : 5 essais (rafales de membres d'une même guilde)
                     usleep(random_int(20000, 80000) * $try);
                     continue;
                 }
@@ -531,6 +531,7 @@ final class Station
 
     private static function retryable(Throwable $ex): bool
     {
-        return $ex instanceof PDOException && in_array((int) ($ex->errorInfo[1] ?? 0), [1213, 1205], true);
+        // 0.2-6 : 1020 (« record has changed since last read », MariaDB 11.6+ avec innodb_snapshot_isolation) se rejoue comme un interblocage
+        return $ex instanceof PDOException && in_array((int) ($ex->errorInfo[1] ?? 0), [1213, 1205, 1020], true);
     }
 }

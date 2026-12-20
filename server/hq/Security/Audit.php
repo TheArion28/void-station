@@ -123,7 +123,7 @@ final class Audit
                 if (!$join && $pdo->inTransaction()) {
                     $pdo->rollBack();
                 }
-                if (!$join && $try < 3 && $ex instanceof PDOException && in_array((int) ($ex->errorInfo[1] ?? 0), [1213, 1205], true)) {
+                if (!$join && $try < 3 && $ex instanceof PDOException && in_array((int) ($ex->errorInfo[1] ?? 0), [1213, 1205, 1020], true)) { // 0.2-6 : 1020 aussi
                     usleep(random_int(20000, 80000) * $try);
                     continue;
                 }

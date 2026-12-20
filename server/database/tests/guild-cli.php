@@ -7,6 +7,9 @@ declare(strict_types=1);
  *   php guild-cli.php join|request UID GUILDE  |  invite UID PSEUDO  |  answer UID DEMANDE 1|0  |  cancel UID DEMANDE
  *   php guild-cli.php leave UID  |  kick|transfer UID CIBLE  |  role UID CIBLE officer|member  |  mode UID MODE  |  view UID
  *   php guild-cli.php emblem UID SYMBOLE COULEUR   (0.2-5 ; valeurs JSON : 3, "3", 3.0)
+ * 0.2-6 (acces simultanes, recette navigateur) :
+ *   php guild-cli.php donate UID MONTANT IDENTIFIANT   (passe par la station, comme POST /api/guild/donate)
+ *   php guild-cli.php analyze|install UID  |  event_open GUILDE  |  dissolve_due  |  succeed_due
  */
 if (PHP_SAPI !== 'cli') {
     http_response_code(404);
@@ -19,6 +22,8 @@ require BASE_PATH . '/app/bootstrap.php';
 
 use App\Game\GameException;
 use App\Game\Guild;
+use App\Game\GuildEvents;
+use App\Game\GuildLife;
 use App\Game\LedgerException;
 use App\Game\Station;
 
@@ -41,6 +46,13 @@ try {
         'expire' => Guild::expire(),
         // 0.2-5 : symbole et couleur en JSON (3, "3", 3.0...) pour essayer aussi les types refuses
         'emblem' => Guild::setEmblem($uid, json_decode((string) ($a[3] ?? 'null')), json_decode((string) ($a[4] ?? 'null'))),
+        // 0.2-6 : le don passe par Station::run, exactement comme la route HTTP (verrou de la station, extraction inscrite d'abord)
+        'donate' => Station::run($uid, 'guild_donate', ['amount' => (int) ($a[3] ?? 0), 'id' => (string) ($a[4] ?? '')])['donation'] ?? null,
+        'analyze' => GuildEvents::analyze($uid),
+        'install' => GuildEvents::install($uid),
+        'event_open' => GuildEvents::openOne($uid, 'manual'), // ici, UID est le numero de la GUILDE
+        'dissolve_due' => GuildLife::dissolveDue(),
+        'succeed_due' => GuildLife::succeedDue(),
         default => throw new RuntimeException('commande inconnue'),
     };
     echo 'OK ' . json_encode($r, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n";

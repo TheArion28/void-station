@@ -281,7 +281,8 @@ final class GuildEvents
                 if ($pdo->inTransaction()) {
                     $pdo->rollBack();
                 }
-                if ($try < 3 && $ex instanceof PDOException && in_array((int) ($ex->errorInfo[1] ?? 0), [1213, 1205], true)) {
+                // 0.2-6 : 1020 (« record has changed since last read », MariaDB 11.6+ avec innodb_snapshot_isolation) se rejoue comme un interblocage
+                if ($try < 5 && $ex instanceof PDOException && in_array((int) ($ex->errorInfo[1] ?? 0), [1213, 1205, 1020], true)) {
                     usleep(random_int(20000, 80000) * $try);
                     continue;
                 }

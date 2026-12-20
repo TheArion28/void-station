@@ -113,6 +113,9 @@ describe('station de guilde, CITADEL (0.2-2)', () => {
     await waitFor(() => expect(side().getByText('150 / 5000 métal')).toBeTruthy())
     expect(side().getByText('Votre station : 170 métal (stock séparé, jamais mélangé)')).toBeTruthy()
     expect(hud().getByText('150 / 5000')).toBeTruthy()
+    // 0.2-6 : le message dit ce qui a été donné (et non le « C'est fait. » générique des autres actions)
+    expect(side().getByRole('status').textContent).toBe('Don enregistré : 30 métal.')
+    expect(side().queryByText('C’est fait.')).toBeNull()
   })
 
   it('envoi en échec puis relancé : le MÊME identifiant est renvoyé (pas de double don possible)', async () => {
