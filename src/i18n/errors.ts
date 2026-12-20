@@ -11,6 +11,7 @@ const MAP: Record<string, StringId> = {
   insufficient_funds: 'err.insufficient_funds',
   relay_not_ready: 'err.relay_not_ready',
   fault_active: 'err.fault_active',
+  storage_max: 'err.storage_max',
   invalid_value: 'err.invalid_value',
   no_event: 'err.no_event',
   event_closed: 'err.event_closed',

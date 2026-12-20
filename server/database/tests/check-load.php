@@ -31,6 +31,8 @@ foreach ([
     \App\Game\Reconciliation::class,
     \App\Game\Station::class,
     \App\Game\Rules::class,
+    // 0.2-7 : niveaux du stock
+    \App\Game\StorageRules::class,
     \App\Game\Ledger::class,
     \App\Game\EnergyModel::class,
     \App\Game\FaultRules::class,

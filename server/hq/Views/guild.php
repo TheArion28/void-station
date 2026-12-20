@@ -37,7 +37,7 @@ $me = (int) ($staff['id'] ?? 0);
     <dt>Stock</dt><dd><?= e((string) $g['metal']) ?> métal</dd>
     <dt>Emblème</dt><dd><?= e(Labels::emblem($g['emblem_symbol'], $g['emblem_color'])) ?></dd>
 <?php if ($open): ?>
-    <dt>Fondateur vu</dt><dd><?= e($g['founder_seen'] === null ? 'jamais' : substr((string) $g['founder_seen'], 0, 16) . ' (UTC)') ?></dd>
+    <dt>Commandant vu</dt><dd><?= e($g['founder_seen'] === null ? 'jamais' : substr((string) $g['founder_seen'], 0, 16) . ' (UTC)') ?></dd>
 <?php endif; ?>
     <dt>Débloqué</dt><dd><?= e($unlocks === [] ? '—' : implode(', ', array_map([Labels::class, 'guildUnlock'], $unlocks))) ?></dd>
   </dl>

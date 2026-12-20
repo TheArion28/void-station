@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 
+use App\Game\StorageRules;
 use Hq\Labels;
 use Hq\Security\Rbac;
 
@@ -23,6 +24,8 @@ use Hq\Security\Rbac;
     <dt>Dernière connexion (UTC)</dt><dd><?= e($p['last_login_at'] === null ? '—' : substr((string) $p['last_login_at'], 0, 16)) ?></dd>
     <dt>Métal inscrit au registre</dt><dd><?= e($p['metal'] === null ? '—' : (string) $p['metal']) ?></dd>
     <dt>Écritures du registre</dt><dd><?= e((string) ($p['seq'] ?? 0)) ?></dd>
+<?php $lvl = (int) ($p['storage_level'] ?? 1); ?>
+    <dt>Stock (lecture seule)</dt><dd>niveau <?= e((string) $lvl) ?> sur <?= e((string) StorageRules::MAX_LEVEL) ?>, capacité <?= e((string) StorageRules::capacity($lvl)) ?> métal<?= $p['storage_target'] === null ? '' : e(' ; travaux vers le niveau ' . (int) $p['storage_target'] . ', fin le ' . substr((string) $p['storage_ready_at'], 0, 16) . ' (UTC)') ?></dd>
   </dl>
 <?php if ($openAdj !== null): ?>
   <p class="alert warn" role="status">Un ajustement est déjà en cours pour ce joueur (<?= e(((int) $openAdj['delta'] > 0 ? '+' : '') . $openAdj['delta']) ?>, <?= e(Labels::status((string) $openAdj['status'])) ?>).</p>

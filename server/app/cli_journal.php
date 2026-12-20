@@ -110,13 +110,28 @@ try {
             $shareOver = (int) Db::val(
                 "SELECT COUNT(*) FROM guild_ledger_entries e WHERE e.reason = 'dissolution' AND (SELECT COALESCE(SUM(l.delta), 0) FROM ledger_entries l
                    WHERE l.reason = 'guild_dissolve_share' AND l.ref_type = 'guild' AND l.ref_id = e.guild_id) > -e.delta");
-            $ok = $missing === 0 && $orphans === 0 && (int) $l['s'] === (int) $g['s']
+            // 0.2-7 : chaque agrandissement paye (cle « stor:<joueur>:<niveau> », montant du niveau) correspond a un niveau atteint ou
+            // en travaux, et chaque station au-dessus du niveau 1 (ou en travaux) a exactement ses debits. Sans borne de date.
+            $costCase = 'CASE CAST(SUBSTRING_INDEX(l.idem_key, \':\', -1) AS UNSIGNED)';
+            foreach (\App\Game\StorageRules::UPGRADE as $lvl => [$cost]) {
+                $costCase .= ' WHEN ' . (int) $lvl . ' THEN ' . (int) $cost;
+            }
+            $costCase .= ' ELSE -1 END';
+            $storBad = (int) Db::val(
+                "SELECT COUNT(*) FROM ledger_entries l LEFT JOIN stations s ON s.user_id = l.user_id
+                 WHERE l.reason = 'storage_upgrade' AND (s.user_id IS NULL OR l.idem_key NOT REGEXP CONCAT('^stor:', l.user_id, ':[2-9]$')
+                   OR -l.delta <> $costCase
+                   OR GREATEST(s.storage_level, IFNULL(s.storage_target, 0)) < CAST(SUBSTRING_INDEX(l.idem_key, ':', -1) AS UNSIGNED))");
+            $storUnpaid = (int) Db::val(
+                "SELECT COUNT(*) FROM stations s WHERE s.storage_level - 1 + (s.storage_target IS NOT NULL) <>
+                   (SELECT COUNT(*) FROM ledger_entries l WHERE l.user_id = s.user_id AND l.reason = 'storage_upgrade')");
+            $ok = $storBad === 0 && $storUnpaid === 0 && $missing === 0 && $orphans === 0 && (int) $l['s'] === (int) $g['s']
                 && $calMissing === 0 && $calOrphans === 0 && $bonusMissing === 0 && $bonusOrphans === 0 && $endMissing === 0
                 && $guildNoRow === 0 && $guildNoDebit === 0 && $donNoCredit === 0 && $creditNoDon === 0 && $gl['bad'] === 0 && $instNoEvent === 0 && $eventNoInst === 0
                 && $shareNoDiss === 0 && $shareOver === 0;
-            printf("%s depuis %s : registre %d ecriture(s) / %d metal ; faits %d / %d metal ; sans fait %d ; fait sans ecriture %d ; calibrations sans fait %d, fait sans ecriture %d ; primes sans fait %d, fait sans ecriture %d ; evenements clos sans fait de fin %d ; guildes : debit sans guilde %d, guilde sans debit %d ; dons sans credit %d, credit sans don %d ; registres de guilde %d dont %d en ecart ; installations sans evenement %d, evenement reussi sans installation %d ; parts de dissolution sans guilde videe %d, guildes ayant verse plus que leur stock %d\n",
+            printf("%s depuis %s : registre %d ecriture(s) / %d metal ; faits %d / %d metal ; sans fait %d ; fait sans ecriture %d ; calibrations sans fait %d, fait sans ecriture %d ; primes sans fait %d, fait sans ecriture %d ; evenements clos sans fait de fin %d ; guildes : debit sans guilde %d, guilde sans debit %d ; dons sans credit %d, credit sans don %d ; registres de guilde %d dont %d en ecart ; installations sans evenement %d, evenement reussi sans installation %d ; parts de dissolution sans guilde videe %d, guildes ayant verse plus que leur stock %d ; agrandissements du stock incoherents %d, stations au niveau non paye %d\n",
                 $ok ? 'OK' : 'ECART', $from, $l['n'], $l['s'], $g['n'], $g['s'], $missing, $orphans,
-                $calMissing, $calOrphans, $bonusMissing, $bonusOrphans, $endMissing, $guildNoRow, $guildNoDebit, $donNoCredit, $creditNoDon, $gl['guilds'], $gl['bad'], $instNoEvent, $eventNoInst, $shareNoDiss, $shareOver);
+                $calMissing, $calOrphans, $bonusMissing, $bonusOrphans, $endMissing, $guildNoRow, $guildNoDebit, $donNoCredit, $creditNoDon, $gl['guilds'], $gl['bad'], $instNoEvent, $eventNoInst, $shareNoDiss, $shareOver, $storBad, $storUnpaid);
             exit($ok ? 0 : 1);
         default:
             fwrite(STDERR, "usage : cli_journal.php cutoff | verify\n");

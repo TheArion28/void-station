@@ -126,6 +126,7 @@ function Game() {
             notice={game.notice}
             onRepair={() => void game.act('repair')}
             onExtract={() => void game.act('extract')}
+            onStorage={() => void game.act('storage')}
             onRefresh={() => void game.refresh()}
             onLogout={() => void game.logout()}
             report={journal.report && <ReturnReport report={journal.report} onAck={() => void journal.ackReport()} />}

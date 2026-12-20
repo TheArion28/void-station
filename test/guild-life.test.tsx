@@ -110,15 +110,15 @@ describe('cycle de vie des guildes (0.2-5)', () => {
     const App = await loadApp()
     render(<App />)
     const box = await guildBox()
-    expect(box.getByText('Ada devient fondateur : le fondateur précédent était absent depuis trop longtemps.')).toBeTruthy()
+    expect(box.getByText('Ada devient commandant : le commandant précédent était absent depuis trop longtemps.')).toBeTruthy()
     expect(box.getByText('Ada a choisi l’emblème de la guilde.')).toBeTruthy()
     expect(document.body.textContent).not.toContain('3:5')
   })
 
   it('notifications : succession et dissolution, textes du front avec les seuls entiers reçus', () => {
     const n = (kind: string, params: number[]) => itemText({ id: 1, kind, priority: 'important', params, at: 0, read: false })
-    expect(n('guild_founder_succeeded', [9, 0, 0, 0])).toContain('Vous êtes maintenant fondateur')
-    expect(n('guild_founder_replaced', [9, 0, 0, 0])).toContain('Vous restez officier')
+    expect(n('guild_founder_succeeded', [9, 0, 0, 0])).toContain('Vous êtes maintenant commandant')
+    expect(n('guild_founder_replaced', [9, 0, 0, 0])).toContain('Vous restez capitaine')
     expect(n('guild_dissolved', [9, 120, 0, 0])).toBe('Votre guilde a été dissoute : 120 métal de son stock a été versé dans le vôtre.')
     expect(n('guild_dissolved', [9, 20, 80, 0])).toBe('Votre guilde a été dissoute : 20 métal de son stock a été versé dans le vôtre. 80 métal perdu faute de place.')
     expect(n('guild_dissolved', [9, 0, 0, 0])).toBe('Votre guilde a été dissoute. Aucune part de son stock ne vous a été versée.')

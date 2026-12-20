@@ -44,8 +44,9 @@ final class EconomyController
     private static function findPlayer(int $id): ?array
     {
         return Db::one(
-            'SELECT u.id, u.username, u.status, u.created_at, u.last_login_at, w.metal, w.seq
-             FROM users u LEFT JOIN wallets w ON w.user_id = u.id WHERE u.id = ?',
+            'SELECT u.id, u.username, u.status, u.created_at, u.last_login_at, w.metal, w.seq,
+                    s.storage_level, s.storage_target, s.storage_ready_at
+             FROM users u LEFT JOIN wallets w ON w.user_id = u.id LEFT JOIN stations s ON s.user_id = u.id WHERE u.id = ?',
             [$id]
         );
     }

@@ -42,7 +42,7 @@ SHD=$(sql "SELECT int_value FROM game_tunables WHERE name='guild_share_min_days'
 [ "$COST" -le 190 ] || { echo "cout de creation $COST > 190 : adapter le test - STOP"; exit 1; }
 [ "$DCAP" -ge 100 ] || { echo "plafond de dons $DCAP < 100 : le test donne 100 par membre - STOP"; exit 1; }
 [ "$MAXM" -ge 5 ] || { echo "limite de membres $MAXM < 5 - STOP"; exit 1; }
-CAPJ=$(runuser -u vs-game -- php -r 'define("BASE_PATH","'$V'");define("APP_PROFILE","game");define("LOG_CHANNEL","game");require BASE_PATH."/app/bootstrap.php";App\Core\Config::load(BASE_PATH."/config/game/.env");echo App\Game\Ledger::capacity();')
+CAPJ=$(runuser -u vs-game -- php -r 'define("BASE_PATH","'$V'");define("APP_PROFILE","game");define("LOG_CHANNEL","game");require BASE_PATH."/app/bootstrap.php";App\Core\Config::load(BASE_PATH."/config/game/.env");echo App\Game\StorageRules::capacity(1);')
 [ "$CAPJ" -ge 200 ] 2>/dev/null || { echo "capacite des joueurs illisible ou < 200 ($CAPJ) - STOP"; exit 1; }
 
 TEST_USERS="SELECT id FROM users WHERE username LIKE 'zz\_test\_%'"

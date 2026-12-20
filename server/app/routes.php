@@ -34,6 +34,7 @@ Router::get('/api/wallet', [WalletController::class, 'show'], ['throttle:wallet,
 Router::get('/api/station', [StationController::class, 'show'], ['throttle:station,60,60', 'auth']);
 Router::post('/api/station/repair', [StationController::class, 'repair'], ['throttle:action,30,60', 'auth']);
 Router::post('/api/station/extract', [StationController::class, 'extract'], ['throttle:action,30,60', 'auth']);
+Router::post('/api/station/storage', [StationController::class, 'storage'], ['throttle:action,30,60', 'auth']);
 
 // Journal du joueur (0.1b-8B) : notifications internes et rapport de retour. Identité = session ; le client n'envoie que
 // des identifiants de notification, un réglage booléen, ou la borne que le serveur lui a donnée.

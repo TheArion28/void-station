@@ -20,6 +20,22 @@ export type StationState = {
   already?: boolean
   // Événement d'instabilité (0.1b-8C) : simple résumé, JAMAIS la cible. Optionnel : absent des réponses antérieures à la 0.1b-8C.
   event?: { open: boolean; closes_in: number; effect_pending: boolean }
+  // 0.2-7 : niveaux du stock. Tout vient du serveur (niveau, coût, durée) ; le client ne fait qu'afficher et demander.
+  storage?: StorageState
+}
+
+export type StorageState = {
+  tier: number
+  tier_max: number
+  // Prochain niveau proposé : null au niveau maximal ou pendant des travaux
+  next_tier: number | null
+  next_capacity: number | null
+  upgrade_cost: number | null
+  upgrade_seconds: number | null
+  // Travaux en cours : null sans travaux
+  works_tier: number | null
+  works_capacity: number | null
+  works_left: number
 }
 
 // Événement d'instabilité (0.1b-8C) : le serveur décide du coût, de la durée, de la cible cachée et du résultat.
@@ -68,6 +84,8 @@ export type ReturnReportData = {
   events_opened?: number
   events_succeeded?: number
   events_failed?: number
+  // 0.2-7 : travaux du stock finis pendant l'absence. Optionnel : rapports antérieurs.
+  storage_upgraded?: number
 }
 // until : borne fixée par le serveur, renvoyée telle quelle à l'acquittement
 export type ReportResponse = { report: ReturnReportData | null; until: number }
@@ -221,6 +239,8 @@ export const api = {
   station: () => send<StationState>('GET', '/api/station'),
   repair: () => post<StationState>('/api/station/repair'),
   extract: () => post<StationState>('/api/station/extract'),
+  // 0.2-7 : aucun corps : le niveau visé, le coût et la durée sont décidés par le serveur
+  storage: () => post<StationState>('/api/station/storage'),
   event: () => send<EventResponse>('GET', '/api/event'),
   calibrate: (value: number) => post<CalibrateResponse>('/api/event/calibrate', { value }),
   inbox: () => send<InboxData>('GET', '/api/inbox'),

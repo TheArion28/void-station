@@ -47,6 +47,8 @@ final class ReturnReport
             'faults_ended' => $count['fault_ended'] ?? 0,
             'shed_minutes' => $sum['shed'] ?? 0,
             'storage_full' => $count['storage_full'] ?? 0,
+            // 0.2-7 : travaux du stock finis pendant l'absence (nombre)
+            'storage_upgraded' => $count['storage_upgraded'] ?? 0,
             // 0.1b-8C : seuls les RÉSULTATS de l'événement comptent (ouvert, réussi, raté). Les essais de calibration (type
             // « calibration ») n'en sont pas : ils ne sont volontairement jamais lus ici.
             'events_opened' => $count['event_opened'] ?? 0,
@@ -55,7 +57,7 @@ final class ReturnReport
             'battery_percent' => (int) $state['energy']['battery']['percent'],
         ];
         $notable = $report['metal'] > 0 || $report['relay_repaired'] > 0 || $report['faults'] > 0
-            || $report['faults_ended'] > 0 || $report['shed_minutes'] > 0 || $report['storage_full'] > 0
+            || $report['faults_ended'] > 0 || $report['shed_minutes'] > 0 || $report['storage_full'] > 0 || $report['storage_upgraded'] > 0
             || $report['events_opened'] > 0 || $report['events_succeeded'] > 0 || $report['events_failed'] > 0;
         return ['report' => $notable ? $report : null, 'until' => $until];
     }

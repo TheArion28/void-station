@@ -19,6 +19,9 @@ final class StationController
 
     public function extract(): void { $this->respond('extract'); }
 
+    /** 0.2-7 : agrandir le stock. Aucun corps lu : le niveau visé, le coût et la durée sont décidés par le serveur. */
+    public function storage(): void { $this->respond('storage_upgrade'); }
+
     private function respond(string $action): void
     {
         $uid = Auth::id();
@@ -29,7 +32,7 @@ final class StationController
             json_out(['ok' => true] + Station::run($uid, $action));
         } catch (LedgerException | GameException $ex) {
             $status = match ($ex->errorCode) {
-                'insufficient_funds', 'relay_not_ready', 'fault_active' => 409,
+                'insufficient_funds', 'relay_not_ready', 'fault_active', 'storage_max' => 409,
                 'no_user' => 403,
                 default => 500,
             };

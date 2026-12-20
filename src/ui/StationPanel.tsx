@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import type { StationState } from '../api/client'
 import { t, tf, type StringId } from '../i18n/t'
 import Countdown from './Countdown'
+import StorageBlock from './StorageBlock'
 
 type Props = {
   username: string | null
@@ -11,6 +12,8 @@ type Props = {
   notice: StringId | null
   onRepair: () => void
   onExtract: () => void
+  // 0.2-7 : agrandir le stock (optionnel : écrans sans bloc Stock)
+  onStorage?: () => void
   onRefresh: () => void
   onLogout: () => void
   // Journal du joueur (0.1b-8B) : rapport de retour en tête, notifications en bas. Ils vivent DANS ce panneau, donc dans
@@ -28,7 +31,7 @@ const RELAY: Record<StationState['relay']['state'], StringId> = {
 }
 
 /** Station du joueur : métal, énergie, relais, extracteur. Les boutons ne font que demander : le serveur décide. */
-export default function StationPanel({ username, state, revision, busy, notice, onRepair, onExtract, onRefresh, onLogout, report, event, children }: Props) {
+export default function StationPanel({ username, state, revision, busy, notice, onRepair, onExtract, onStorage, onRefresh, onLogout, report, event, children }: Props) {
   const { energy, extractor } = state
   const fault = energy.fault.ongoing
   const repairing = state.relay.state === 'repairing'
@@ -102,6 +105,19 @@ export default function StationPanel({ username, state, revision, busy, notice, 
         <p className="card-ok" role="status">{tf('station.extractor.running', { n: extractor.rate_per_min })}</p>
       )}
       {extractor.active && !extractor.shed && extractor.full && <p className="card-note" role="status">{t('station.extractor.full')}</p>}
+
+      {state.storage && onStorage && (
+        <StorageBlock
+          key={`storage-${revision}`}
+          storage={state.storage}
+          metal={state.metal}
+          relayRepaired={state.relay.state === 'repaired'}
+          busy={busy}
+          revision={revision}
+          onUpgrade={onStorage}
+          onRefresh={onRefresh}
+        />
+      )}
 
       {notice && <p className="card-error" role="alert">{t(notice)}</p>}
 

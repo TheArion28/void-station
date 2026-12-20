@@ -14,7 +14,7 @@ final class MailTemplates
     public static function render(string $template, array $vars): array
     {
         $base = rtrim((string) cfg('APP_URL', ''), '/');
-        $user = preg_replace('/[^A-Za-z0-9_-]/', '', (string) ($vars['username'] ?? '')) ?: 'Commandant';
+        $user = preg_replace('/[^A-Za-z0-9_-]/', '', (string) ($vars['username'] ?? '')) ?: 'Opérateur';
         $token = preg_replace('/[^a-f0-9]/', '', (string) ($vars['token'] ?? ''));
         $sign = "\n-- \nVOID STATION";
 

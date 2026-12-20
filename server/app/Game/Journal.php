@@ -29,6 +29,9 @@ final class Journal
         'guild_donation',
         // 0.2-5 : part du stock d'une guilde dissoute (v1 = montant versé, v2 = numéro de la guilde ; clé = clé du registre)
         'guild_share',
+        // 0.2-7 : stock. Agrandissement commencé (v1 = niveau visé, v2 = coût ; clé = clé du registre « stor:… ») ; travaux
+        // finis (v1 = niveau atteint, v2 = nouvelle capacité ; clé « storf:<joueur>:<niveau> », datée de la fin exacte des travaux)
+        'storage_upgrade', 'storage_upgraded',
     ];
 
     /** Type de notification -> priorité (liste fermée). */
@@ -42,6 +45,8 @@ final class Journal
         'guild_event_opened' => 'important', 'guild_event_succeeded' => 'info', 'guild_event_failed' => 'important',
         // 0.2-5 : succession (p1 = guilde) ; dissolution (p1 = guilde, p2 = métal versé, p3 = métal perdu faute de place)
         'guild_founder_succeeded' => 'important', 'guild_founder_replaced' => 'important', 'guild_dissolved' => 'important',
+        // 0.2-7 : fin des travaux du stock (p1 = niveau atteint, p2 = nouvelle capacité)
+        'storage_upgraded' => 'info',
     ];
 
     public const EVENTS_DAYS = 90;

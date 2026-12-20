@@ -87,10 +87,10 @@ export function useGame() {
   }, [phase, refresh])
 
   const act = useCallback(
-    async (kind: 'repair' | 'extract') => {
+    async (kind: 'repair' | 'extract' | 'storage') => {
       setBusy(true)
       setNotice(null)
-      const r = kind === 'repair' ? await api.repair() : await api.extract()
+      const r = kind === 'repair' ? await api.repair() : kind === 'extract' ? await api.extract() : await api.storage()
       if (!alive.current) return
       if (r.ok) {
         apply(r.data)

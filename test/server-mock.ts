@@ -40,6 +40,9 @@ export type Mock = {
     // 0.2-1 : guilde. undefined : la route n'existe pas (404), comme avant 0.2-1 : les tests antérieurs ne voient rien.
     guild?: { view: Json; search: Json; next: Record<string, { status: number; body: Json }> }
     guildBodies: { path: string; body: Json }[]
+    // 0.2-7 : niveaux du stock. undefined : pas de bloc « storage » dans les réponses (comme avant 0.2-7).
+    storage?: { tier: number; worksTier: number | null; worksLeft: number }
+    storageBodies: Json[]
   }
   fetch: typeof fetch
 }
@@ -49,7 +52,7 @@ export function makeMock(): Mock {
     csrf: 'csrf-1', loggedIn: false, username: 'Dorian', metal: 40, relay: 'broken', secondsLeft: 0, extractor: false,
     batteryPercent: 33, faultEndsAt: null, shed: false, verifyToken: 'ab'.repeat(32), calls: [],
     report: null, until: 1797500000, acked: [], notifications: [], mute: false, journalDown: false,
-    event: null, eventBodies: [], readBodies: [], guildBodies: [],
+    event: null, eventBodies: [], readBodies: [], guildBodies: [], storageBodies: [],
   }
   const hintOf = (v: number, target: number) => (v === target ? 'ok' : v < target ? 'low' : 'high')
   const eventView = (): Json | null => {
@@ -79,6 +82,19 @@ export function makeMock(): Mock {
     })
   }
   const faultOn = () => state.faultEndsAt !== null && Date.now() < state.faultEndsAt
+  // Mêmes valeurs que App\Game\StorageRules (le serveur décide ; le client ne les connaît pas)
+  const CAP: Record<number, number> = { 1: 200, 2: 400, 3: 700, 4: 1000 }
+  const UP: Record<number, [number, number]> = { 2: [150, 1800], 3: [350, 7200], 4: [650, 21600] }
+  const storageView = (): Json | undefined => {
+    const s = state.storage
+    if (s === undefined) return undefined
+    const next = s.worksTier === null && UP[s.tier + 1] ? s.tier + 1 : null
+    return {
+      tier: s.tier, tier_max: 4, next_tier: next, next_capacity: next ? CAP[next] : null,
+      upgrade_cost: next ? UP[next][0] : null, upgrade_seconds: next ? UP[next][1] : null,
+      works_tier: s.worksTier, works_capacity: s.worksTier ? CAP[s.worksTier] : null, works_left: s.worksTier ? s.worksLeft : 0,
+    }
+  }
   const station = (extra: Json = {}): Json => {
     const fault = faultOn()
     const shed = fault && state.extractor && state.shed
@@ -86,7 +102,7 @@ export function makeMock(): Mock {
     const demand = 13 + (state.extractor && !shed ? 12 : 0) + (lighting ? 3 : 0)
     const production = fault ? 15 : 30
     return {
-      ok: true, metal: state.metal, capacity: 200,
+      ok: true, metal: state.metal, capacity: CAP[state.storage?.tier ?? 1],
       relay: { state: state.relay, seconds_left: state.secondsLeft, cost: 20 },
       extractor: { active: state.extractor, rate_per_min: 2, full: false, pending: 0, shed },
       energy: {
@@ -94,6 +110,7 @@ export function makeMock(): Mock {
         battery: { stored: Math.round(state.batteryPercent * 18), max: 1800, percent: state.batteryPercent },
         fault: { ongoing: fault, ends_in: fault ? Math.max(1, Math.ceil(((state.faultEndsAt ?? 0) - Date.now()) / 1000)) : 0 },
       },
+      ...(state.storage ? { storage: storageView() } : {}),
       event: { open: state.event?.status === 'open', closes_in: state.event?.status === 'open' ? Math.max(1, Math.ceil((state.event.endsAt - Date.now()) / 1000)) : 0, effect_pending: state.event?.effectPending ?? false },
       ...extra,
     }
@@ -143,6 +160,21 @@ export function makeMock(): Mock {
         if (faultOn() && !state.extractor) return res(409, { ok: false, error: 'fault_active' })
         state.extractor = true
         return res(200, station({ already: false }))
+      case 'POST /api/station/storage': {
+        if (!state.loggedIn) return res(401, { error: 'auth' })
+        state.storageBodies.push(body)
+        const s = state.storage
+        if (s === undefined) return res(404, { ok: false, error: 'not_found' })
+        if (state.relay !== 'repaired') return res(409, { ok: false, error: 'relay_not_ready' })
+        if (s.worksTier !== null) return res(200, station({ already: true }))
+        const up = UP[s.tier + 1]
+        if (!up) return res(409, { ok: false, error: 'storage_max' })
+        if (state.metal < up[0]) return res(409, { ok: false, error: 'insufficient_funds' })
+        state.metal -= up[0]
+        s.worksTier = s.tier + 1
+        s.worksLeft = up[1]
+        return res(200, station({ already: false }))
+      }
       case 'GET /api/event':
         return state.loggedIn ? res(200, { ok: true, event: eventView() }) : res(401, { error: 'auth' })
       case 'POST /api/event/calibrate': {

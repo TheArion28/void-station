@@ -128,15 +128,15 @@ describe('guildes (0.2-1)', () => {
     const box = await guildBox()
     const row = (name: string) => within(box.getByText(new RegExp(`^${name} :`)).closest('li') as HTMLElement)
     expect(row('Dorian').queryAllByRole('button')).toHaveLength(0) // soi-même : aucune action
-    expect(row('Ada').getByRole('button', { name: 'Transmettre le rôle de fondateur' })).toBeTruthy()
+    expect(row('Ada').getByRole('button', { name: 'Transmettre le commandement' })).toBeTruthy()
     expect(row('Ada').getByRole('button', { name: 'Rétrograder' })).toBeTruthy()
-    expect(row('Bob').queryByRole('button', { name: 'Transmettre le rôle de fondateur' })).toBeNull() // un membre n'est pas officier
-    expect(row('Bob').getByRole('button', { name: 'Nommer officier' })).toBeTruthy()
+    expect(row('Bob').queryByRole('button', { name: 'Transmettre le commandement' })).toBeNull() // un membre n'est pas officier
+    expect(row('Bob').getByRole('button', { name: 'Nommer capitaine' })).toBeTruthy()
     await user.click(row('Bob').getByRole('button', { name: 'Exclure' }))
     expect(mock.state.guildBodies).toEqual([]) // premier clic : rien n'est envoyé
     await user.click(row('Bob').getByRole('button', { name: 'Confirmer : Exclure' }))
     await waitFor(() => expect(mock.state.guildBodies).toEqual([{ path: '/api/guild/kick', body: { user_id: 3 } }]))
-    expect(box.getByText('Pour partir, transmettez d’abord le rôle de fondateur à un officier.')).toBeTruthy()
+    expect(box.getByText('Pour partir, transmettez d’abord le commandement à un capitaine.')).toBeTruthy()
     expect(box.queryByRole('button', { name: /Quitter/ })).toBeNull()
     expect(box.getByLabelText('Mode d’entrée')).toBeTruthy()
   })
@@ -153,7 +153,7 @@ describe('guildes (0.2-1)', () => {
     expect(row('Zoé').queryAllByRole('button')).toHaveLength(0)
     expect(row('Cyd').queryAllByRole('button')).toHaveLength(0)
     expect(row('Bob').getByRole('button', { name: 'Exclure' })).toBeTruthy()
-    expect(row('Bob').queryByRole('button', { name: 'Nommer officier' })).toBeNull()
+    expect(row('Bob').queryByRole('button', { name: 'Nommer capitaine' })).toBeNull()
     expect(box.queryByLabelText('Mode d’entrée')).toBeNull()
     await user.type(box.getByLabelText('Pseudo du joueur'), ' Eve ')
     await user.click(box.getByRole('button', { name: 'Inviter' }))

@@ -19,6 +19,6 @@ final class WalletController
         if ($metal === null) {
             $metal = Ledger::openAccount($uid);
         }
-        json_out(['ok' => true, 'metal' => $metal, 'capacity' => Ledger::capacity()]);
+        json_out(['ok' => true, 'metal' => $metal, 'capacity' => Ledger::capacity($uid)]);
     }
 }

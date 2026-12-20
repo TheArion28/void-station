@@ -151,7 +151,6 @@ final class GuildLife
             // du joueur (clé « gdis:<guilde>:<joueur> »)
             GuildLedger::applyLocked($gid, -$stock, 'dissolution', $key, $actor, PHP_INT_MAX);
         }
-        $cap = Ledger::capacity();
         $at = (int) Db::val('SELECT UNIX_TIMESTAMP()');
         $paid = 0;
         $lost = $parts['remainder'];
@@ -159,7 +158,7 @@ final class GuildLife
         foreach ($eligible as $m) {
             $uid = (int) $m['user_id'];
             $bal = Db::val('SELECT metal FROM wallets WHERE user_id = ? FOR UPDATE', [$uid]);
-            $fit = $bal === null || $bal === false ? ['credit' => 0, 'lost' => $parts['share']] : GuildRules::fit($parts['share'], (int) $bal, $cap);
+            $fit = $bal === null || $bal === false ? ['credit' => 0, 'lost' => $parts['share']] : GuildRules::fit($parts['share'], (int) $bal, Ledger::capacity($uid)); // 0.2-7 : capacité de CE joueur
             if ($fit['credit'] > 0) {
                 $pkey = GuildRules::shareKey($gid, $uid);
                 Ledger::apply($uid, $fit['credit'], 'guild_dissolve_share', $pkey, 'guild', (string) $gid, 'system');

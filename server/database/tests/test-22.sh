@@ -32,7 +32,7 @@ sql() { $M -N -e "SET time_zone = '+00:00'; $1"; }
 [ -s $V/app/Game/GuildLife.php ] && [ -s $V/hq/Security/GuildDissolutions.php ] && grep -q "guild_dissolving" $V/app/Game/Guild.php \
   || { echo "le code n'est pas la version 0.2-5 - STOP"; exit 1; }
 D0=$(sql "SELECT int_value FROM game_tunables WHERE name='guild_donation_daily_cap'")
-CAPJ=$(runuser -u vs-game -- php -r 'define("BASE_PATH","'$V'");define("APP_PROFILE","game");define("LOG_CHANNEL","game");require BASE_PATH."/app/bootstrap.php";App\Core\Config::load(BASE_PATH."/config/game/.env");echo App\Game\Ledger::capacity();')
+CAPJ=$(runuser -u vs-game -- php -r 'define("BASE_PATH","'$V'");define("APP_PROFILE","game");define("LOG_CHANNEL","game");require BASE_PATH."/app/bootstrap.php";App\Core\Config::load(BASE_PATH."/config/game/.env");echo App\Game\StorageRules::capacity(1);')
 [ -n "$D0" ] && [ "$CAPJ" -ge 200 ] 2>/dev/null || { echo "plafond de dons ou capacite des joueurs illisible ($D0 / $CAPJ) - STOP"; exit 1; }
 SD=$(sql "SELECT int_value FROM game_tunables WHERE name='guild_share_min_days'"); SU0=$(sql "SELECT int_value FROM game_tunables WHERE name='guild_succession_days'")
 

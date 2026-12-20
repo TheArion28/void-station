@@ -26,6 +26,8 @@ export function reportLines(r: ReturnReportData): string[] {
   if ((r.events_opened ?? 0) > 0) lines.push(tf('report.events_opened', { n: r.events_opened ?? 0 }))
   if ((r.events_succeeded ?? 0) > 0) lines.push(tf('report.events_succeeded', { n: r.events_succeeded ?? 0 }))
   if ((r.events_failed ?? 0) > 0) lines.push(tf('report.events_failed', { n: r.events_failed ?? 0 }))
+  // 0.2-7 : travaux du stock finis pendant l'absence
+  if ((r.storage_upgraded ?? 0) > 0) lines.push(t('report.storage_upgraded'))
   lines.push(tf('report.battery', { n: r.battery_percent }))
   return lines
 }
@@ -38,6 +40,8 @@ export function itemText(item: InboxItem): string {
     case 'shed': return t('inbox.shed')
     case 'fault_ended': return p1 > 0 ? tf('inbox.fault_ended.shed', { min: p1 }) : t('inbox.fault_ended')
     case 'storage_full': return tf('inbox.storage_full', { cap: p1 })
+    // 0.2-7 : p1 = niveau atteint, p2 = nouvelle capacité
+    case 'storage_upgraded': return tf('inbox.storage_upgraded', { n: p1, cap: item.params[1] ?? 0 })
     case 'relay_repaired': return t('inbox.relay_repaired')
     case 'event_opened': return tf('inbox.event_opened', { h: p1 })
     case 'event_succeeded': return p1 === 1 ? t('inbox.event_succeeded.one') : tf('inbox.event_succeeded', { n: p1 })

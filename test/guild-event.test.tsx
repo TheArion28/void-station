@@ -65,7 +65,7 @@ describe('événement de guilde : restauration du réacteur (0.2-3)', () => {
     expect(box.getByText('1 / 3')).toBeTruthy()
     expect(box.getByText('Temps restant : 6 j 23 h')).toBeTruthy()
     expect(box.queryByRole('button', { name: /installation/ })).toBeNull()
-    expect(box.getByText('Le fondateur ou un officier lance l’installation.')).toBeTruthy()
+    expect(box.getByText('Le commandant ou un capitaine lance l’installation.')).toBeTruthy()
     await user.click(box.getByRole('button', { name: 'Faire mon analyse' }))
     await waitFor(() => expect(mock.state.guildBodies).toEqual([{ path: '/api/guild/event/analyze', body: {} }]))
   })

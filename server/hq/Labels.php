@@ -52,7 +52,7 @@ final class Labels
         7 => 'Cristal', 8 => 'Croissant', 9 => 'Éclair', 10 => 'Œil', 11 => 'Ancre', 12 => 'Atome'];
     private const EMBLEM_COLOR = [1 => 'ambre', 2 => 'cyan', 3 => 'émeraude', 4 => 'rubis', 5 => 'violet', 6 => 'argent', 7 => 'or', 8 => 'azur'];
     private const GUILD_MODE = ['open' => 'Libre', 'invite' => 'Sur invitation', 'request' => 'Sur demande'];
-    private const GUILD_ROLE = ['founder' => 'Fondateur', 'officer' => 'Officier', 'member' => 'Membre'];
+    private const GUILD_ROLE = ['founder' => 'Commandant (fondateur)', 'officer' => 'Capitaine (officier)', 'member' => 'Opérateur (membre)'];
     private const GUILD_EVENT = ['open' => 'En cours', 'succeeded' => 'Réussi', 'failed' => 'Échoué'];
     private const GUILD_UNLOCK = ['emblem_reactor' => 'Emblème « Cœur rallumé »', 'storage_bonus' => 'Stock agrandi'];
     private const GUILD_ACTION = [
@@ -88,6 +88,7 @@ final class Labels
         'adjustment' => 'Ajustement du personnel',
         'calibration' => 'Calibration (événement d’instabilité)', 'event_bonus' => 'Prime d’événement d’instabilité',
         'guild_create' => 'Création d’une guilde', 'guild_donation' => 'Don à une guilde',
+        'guild_dissolve_share' => 'Part d’une guilde dissoute', 'storage_upgrade' => 'Agrandissement du stock',
     ];
     private const ACTOR = ['system' => 'Système', 'player' => 'Joueur', 'staff' => 'Personnel'];
     private const RECON = ['ok' => 'Conforme', 'anomalies' => 'Anomalies', 'error' => 'Erreur'];

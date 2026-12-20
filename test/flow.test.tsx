@@ -29,7 +29,7 @@ describe('parcours du joueur (regression 0.1a)', () => {
     await user.type(screen.getByLabelText('Mot de passe'), 'Un-Mot-De-Passe-Solide-42')
     await user.click(screen.getByRole('button', { name: 'Se connecter' }))
     expect(await screen.findByRole('heading', { name: 'Ma station' })).toBeTruthy()
-    expect(screen.getByText('Commandant Dorian')).toBeTruthy()
+    expect(screen.getByText('Opérateur Dorian')).toBeTruthy()
     expect(screen.getAllByText('40 / 200').length).toBeGreaterThan(0)
     expect(screen.queryByRole('heading', { name: 'Connexion' })).toBeNull()
 

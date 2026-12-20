@@ -16,9 +16,9 @@ command -v runuser >/dev/null || { echo "runuser introuvable - STOP"; exit 1; }
 [ "$(id -u)" = 0 ] || { echo "a lancer en root - STOP"; exit 1; }
 [ "$(php $D/check-load.php 2>&1)" = OK ] || { echo "check-load.php : une classe ne se charge pas - STOP"; exit 1; }
 
-UNITS="unit-energy unit-energy-pause unit-economy unit-station unit-hq unit-alerts unit-instability unit-ban unit-guild"
-GRANTS="011 012h 013 014 015 016 017 018 019 020 021"
-SUITES="test-8 test-9a test-10a test-10 test-10b test-11a test-11b test-12 test-12b test-12c test-12d test-13 test-15 test-16 test-17 test-18 test-19 test-20 test-21 test-22 test-23 test-24"
+UNITS="unit-energy unit-energy-pause unit-economy unit-station unit-hq unit-alerts unit-instability unit-ban unit-guild unit-storage"
+GRANTS="011 012h 013 014 015 016 017 018 019 020 021 022"
+SUITES="test-8 test-9a test-10a test-10 test-10b test-11a test-11b test-12 test-12b test-12c test-12d test-13 test-15 test-16 test-17 test-18 test-19 test-20 test-21 test-22 test-23 test-24 test-25"
 SECOURS=0; PICK=()
 for a in "$@"; do case "$a" in --avec-secours) SECOURS=1 ;; *) PICK+=("$a") ;; esac; done
 [ "$SECOURS" = 1 ] && SUITES="$SUITES test-14"
@@ -41,7 +41,13 @@ record() { # nom fichier
 for u in $UNITS; do want "$u" || continue; php $D/$u.php > "$OUT/$u.txt" 2>&1; record "$u" "$OUT/$u.txt"; done
 for g in $GRANTS; do
   want "grants-$g" || want "test-grants-$g" || [ "${#PICK[@]}" -eq 0 ] || continue
-  for p in game hq; do php $D/test-grants-$g.php $p > "$OUT/grants-$g-$p.txt" 2>&1; echo "=== Resultat : $(grep -c -E '^\[(game|hq)\] .* OK$' "$OUT/grants-$g-$p.txt") OK, $(grep -c -E '^\[(game|hq)\] .* ECHEC( |$)' "$OUT/grants-$g-$p.txt") ECHEC" >> "$OUT/grants-$g-$p.txt"; record "grants-$g ($p)" "$OUT/grants-$g-$p.txt"; done
+  for p in game hq; do
+    php $D/test-grants-$g.php $p > "$OUT/grants-$g-$p.txt" 2>&1; rc=$?
+    nok=$(grep -c -E '^\[(game|hq)\] .* OK$' "$OUT/grants-$g-$p.txt"); nko=$(grep -c -E '^\[(game|hq)\] .* ECHEC( |$)' "$OUT/grants-$g-$p.txt")
+    # 0.2-7 : un test qui ne demarre pas (code 2, ARRET) ou qui plante n'est plus compte comme vert
+    [ "$rc" -ge 2 ] && { echo "ECHEC  le test ne s'est pas execute jusqu'au bout (code $rc)" >> "$OUT/grants-$g-$p.txt"; nko=$((nko + 1)); }
+    echo "=== Resultat : $nok OK, $nko ECHEC" >> "$OUT/grants-$g-$p.txt"; record "grants-$g ($p)" "$OUT/grants-$g-$p.txt"
+  done
 done
 for s in $SUITES; do
   want "$s" || continue

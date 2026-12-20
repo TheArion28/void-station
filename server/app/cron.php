@@ -29,6 +29,7 @@ use App\Game\Instability;
 use App\Game\Journal;
 use App\Game\PausePurge;
 use App\Game\Reconciliation;
+use App\Game\Station;
 use App\Services\AlertMailer;
 use App\Services\MailTemplates;
 use App\Services\Mailer;
@@ -51,6 +52,7 @@ $adjApplied = 0;
 $adjFailed = 0;
 $faultsHandled = 0;
 $eventsHandled = 0;
+$storageDone = 0;
 $alerts = 0;
 $recon = null;
 $status = 'ok';
@@ -173,6 +175,23 @@ try {
     Logger::error('events_failed', ['err' => $ex->getMessage()]);
 }
 
+// 0.2-7 : travaux du stock finis : la station est reglee (niveau atteint, journal date de la fin exacte, veille de l'extracteur
+// refermee si le stock n'est plus plein) sans attendre que le joueur revienne. Etape independante ; un joueur par transaction.
+try {
+    foreach (Db::all('SELECT user_id FROM stations WHERE storage_ready_at IS NOT NULL AND storage_ready_at <= UTC_TIMESTAMP() ORDER BY storage_ready_at LIMIT 200') as $r) {
+        try {
+            Station::settle((int) $r['user_id']);
+            $storageDone++;
+        } catch (Throwable $ex) {
+            $status = 'error';
+            Logger::error('storage_settle_failed', ['user' => (int) $r['user_id'], 'err' => $ex->getMessage()]);
+        }
+    }
+} catch (Throwable $ex) {
+    $status = 'error';
+    Logger::error('storage_cron_failed', ['err' => $ex->getMessage()]);
+}
+
 // Rapprochement quotidien du registre
 try {
     if ($forceReconcile || Reconciliation::dueNow()) {
@@ -183,11 +202,11 @@ try {
     Logger::error('reconciliation_cron_failed', ['err' => $ex->getMessage()]);
 }
 
-$summary = "mails=$sent echecs=$failed purges=$purged ajust=$adjApplied/$adjFailed pannes=$faultsHandled alertes=$alerts evenements=$eventsHandled";
+$summary = "mails=$sent echecs=$failed purges=$purged ajust=$adjApplied/$adjFailed pannes=$faultsHandled alertes=$alerts evenements=$eventsHandled stocks=$storageDone";
 if ($recon !== null) {
     $summary .= ' rapprochement=' . $recon['status'] . ':' . $recon['anomalies'];
 }
-if ($force || $sent + $failed + $purged + $adjApplied + $adjFailed + $faultsHandled + $alerts + $eventsHandled > 0 || $recon !== null || $status === 'error') {
+if ($force || $sent + $failed + $purged + $adjApplied + $adjFailed + $faultsHandled + $alerts + $eventsHandled + $storageDone > 0 || $recon !== null || $status === 'error') {
     try {
         Db::insert('cron_runs', [
             'task' => 'cron', 'host' => $host, 'started_at' => gmdate('Y-m-d H:i:s', $started),

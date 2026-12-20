@@ -36,13 +36,13 @@ use Throwable;
 final class Station
 {
     /**
-     * @param string $action state | repair | extract | calibrate | settle | event_open
+     * @param string $action state | repair | extract | calibrate | settle | event_open | storage_upgrade (0.2-7)
      *   settle et event_open sont RÉSERVÉS (règlement interne, cron, outil en ligne de commande) : jamais exposés en HTTP.
      * @param mixed $arg calibrate : la valeur essayée (entier de 1 à 7, seule donnée envoyée par le client) ; event_open : 'manual' | 'auto'
      */
     public static function run(int $userId, string $action, mixed $arg = null): array
     {
-        if (!in_array($action, ['state', 'repair', 'extract', 'calibrate', 'settle', 'event_open', 'guild_create', 'guild_donate'], true)) {
+        if (!in_array($action, ['state', 'repair', 'extract', 'calibrate', 'settle', 'event_open', 'guild_create', 'guild_donate', 'storage_upgrade'], true)) {
             throw new GameException('invalid_action');
         }
         // Validé AVANT toute lecture ou écriture : une valeur invalide ne coûte rien et ne règle rien
@@ -115,7 +115,8 @@ final class Station
         $s = Db::one(
             'SELECT relay_state, extractor_active, battery, UNIX_TIMESTAMP(battery_at) AS bat_ts,
                     UNIX_TIMESTAMP(repair_ready_at) AS ready_ts, UNIX_TIMESTAMP(extractor_started_at) AS started_ts,
-                    UNIX_TIMESTAMP(last_extracted_at) AS last_ts, UNIX_TIMESTAMP() AS now_ts
+                    UNIX_TIMESTAMP(last_extracted_at) AS last_ts, UNIX_TIMESTAMP() AS now_ts,
+                    storage_level, storage_target, UNIX_TIMESTAMP(storage_ready_at) AS stor_ts
              FROM stations WHERE user_id = ? FOR UPDATE',
             [$userId]
         );
@@ -129,7 +130,9 @@ final class Station
         $last = $s['last_ts'] === null ? null : (int) $s['last_ts'];
         $battery = (int) $s['battery'];
         $batAt = (int) $s['bat_ts'];
-        $cap = Ledger::capacity();
+        $storLevel = (int) $s['storage_level'];
+        $storTarget = $s['storage_target'] === null ? null : (int) $s['storage_target'];
+        $storReady = $s['stor_ts'] === null ? null : (int) $s['stor_ts'];
         $startedTs = $s['started_ts'] === null ? null : (int) $s['started_ts'];
 
         // 0. Événement d'instabilité courant (ouvert, ou fermé avec un effet en attente), verrouillé ICI : après la station, avant
@@ -144,6 +147,19 @@ final class Station
             Journal::fact($userId, 'relay_repaired', 'relay:' . $ready, $ready);
             Journal::notify($userId, 'relay_repaired', 'relay:' . $ready, $ready);
         }
+
+        // 1b. Fin des travaux du stock (0.2-7), calculée à la lecture comme la réparation. La capacité de TOUT le reste de la
+        //     transaction (extraction, veille, prime, ajustement) est celle du niveau atteint. Le journal est daté de la fin exacte.
+        if ($storTarget !== null && $storReady !== null && $now >= $storReady) {
+            Db::exec('UPDATE stations SET storage_level = ?, storage_target = NULL, storage_ready_at = NULL WHERE user_id = ?', [$storTarget, $userId]);
+            $storLevel = $storTarget;
+            $storTarget = null;
+            $key = 'storf:' . $userId . ':' . $storLevel;
+            Journal::fact($userId, 'storage_upgraded', $key, $storReady, [$storLevel, StorageRules::capacity($storLevel)]);
+            Journal::notify($userId, 'storage_upgraded', $key, $storReady, [$storLevel, StorageRules::capacity($storLevel)]);
+            $storReady = null;
+        }
+        $cap = StorageRules::capacity($storLevel);
 
         // 2. Énergie : batterie réglée jusqu'à maintenant, panne terminée repliée, panne approuvée activée.
         //    Les périodes de veille déjà ENREGISTRÉES sont celles qui comptent (la veille du moment est constatée plus bas).
@@ -207,6 +223,30 @@ final class Station
         } elseif ($action === 'guild_donate') {
             // Extraction déjà inscrite (étape 3) : le stock du joueur est à jour avant le débit
             $guild = GuildBank::donateLocked($userId, (int) $arg['amount'], (string) $arg['id'], $now);
+        } elseif ($action === 'storage_upgrade') {
+            // 0.2-7 : relais réparé exigé (comme l'extracteur). Un seul agrandissement à la fois : un double clic ou un deuxième
+            // onglet trouve les travaux commencés et ne débite rien. Le coût et la durée viennent de StorageRules, jamais du client.
+            if ($relay !== 'repaired') {
+                throw new GameException('relay_not_ready');
+            }
+            if ($storTarget !== null) {
+                $already = true;
+            } else {
+                $next = StorageRules::next($storLevel);
+                if ($next === null) {
+                    throw new GameException('storage_max');
+                }
+                $key = StorageRules::key($userId, $next['level']);
+                // Extraction déjà inscrite (étape 3) : le solde est à jour. Solde insuffisant : toute la transaction est annulée.
+                Ledger::apply($userId, -$next['cost'], 'storage_upgrade', $key, 'station', 'storage');
+                $storTarget = $next['level'];
+                $storReady = $now + $next['seconds'];
+                Db::exec(
+                    'UPDATE stations SET storage_target = ?, storage_ready_at = FROM_UNIXTIME(?) WHERE user_id = ?',
+                    [$storTarget, $storReady, $userId]
+                );
+                Journal::fact($userId, 'storage_upgrade', $key, $now, [$storTarget, $next['cost']]);
+            }
         } elseif ($action === 'repair') {
             if ($relay === 'broken') {
                 // Lève insufficient_funds : toute la transaction est annulée, rien n'est débité ni modifié
@@ -311,6 +351,19 @@ final class Station
                     'ends_in' => $fault !== null ? max(0, (int) $fault['fu'] - $now) : 0,
                 ],
             ],
+        ];
+        // 0.2-7 : stock (noms de clés uniques dans la réponse, voir plus haut)
+        $next = $storTarget === null ? StorageRules::next($storLevel) : null;
+        $out['storage'] = [
+            'tier' => $storLevel,
+            'tier_max' => StorageRules::MAX_LEVEL,
+            'next_tier' => $next['level'] ?? null,
+            'next_capacity' => $next['capacity'] ?? null,
+            'upgrade_cost' => $next['cost'] ?? null,
+            'upgrade_seconds' => $next['seconds'] ?? null,
+            'works_tier' => $storTarget,
+            'works_capacity' => $storTarget === null ? null : StorageRules::capacity($storTarget),
+            'works_left' => $storReady === null ? 0 : max(0, $storReady - $now),
         ];
         // Résumé de l'événement (jamais la cible) : le front relit GET /api/event quand il change
         $out['event'] = Instability::summary($ev, $now);

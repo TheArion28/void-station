@@ -27,15 +27,35 @@ final class Ledger
     // 0.2-2 : « guild_donation » (don a la guilde, debit ; meme cle que le credit du registre de la guilde).
     public const REASONS = ['initial_grant', 'repair_relay', 'extraction', 'adjustment', 'calibration', 'event_bonus', 'guild_create', 'guild_donation',
         // 0.2-5 : part du stock d'une guilde dissoute (ref guild:<numéro>, une écriture par joueur et par guilde)
-        'guild_dissolve_share'];
+        'guild_dissolve_share',
+        // 0.2-7 : agrandissement du stock (débit ; clé « stor:<joueur>:<niveau visé> », ref station/storage)
+        'storage_upgrade'];
     public const ACTORS = ['system', 'player', 'staff'];
 
     private const GENESIS = '0000000000000000000000000000000000000000000000000000000000000000';
     private const MAX_DELTA = 1000000;
 
-    public static function capacity(): int
+    /**
+     * Capacité du stock D'UN JOUEUR (0.2-7) : celle de son niveau effectif (travaux finis compris, même si aucune lecture de la
+     * station ne les a encore constatés). Sans station : niveau 1. METAL_CAP n'est plus lu (DEC-183).
+     * Lecture simple (sans verrou) : le niveau ne fait que monter, une lecture en retard donne au pire une capacité plus petite.
+     */
+    public static function capacity(int $userId): int
     {
-        return max(1, (int) cfg('METAL_CAP', 200));
+        $s = Db::one(
+            'SELECT storage_level, storage_target, UNIX_TIMESTAMP(storage_ready_at) AS ready_ts, UNIX_TIMESTAMP() AS now_ts
+             FROM stations WHERE user_id = ?',
+            [$userId]
+        );
+        if ($s === null) {
+            return StorageRules::capacity(1);
+        }
+        return StorageRules::capacity(StorageRules::effectiveLevel(
+            (int) $s['storage_level'],
+            $s['storage_target'] === null ? null : (int) $s['storage_target'],
+            $s['ready_ts'] === null ? null : (int) $s['ready_ts'],
+            (int) $s['now_ts']
+        ));
     }
 
     public static function initialGrant(): int
@@ -145,7 +165,7 @@ final class Ledger
         if ($balance < 0) {
             throw new LedgerException('insufficient_funds');
         }
-        if ($delta > 0 && $balance > self::capacity()) {
+        if ($delta > 0 && $balance > self::capacity($userId)) {
             throw new LedgerException('over_capacity');
         }
 
