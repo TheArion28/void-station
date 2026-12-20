@@ -6,8 +6,10 @@ use Hq\Controllers\AuthController;
 use Hq\Controllers\DashboardController;
 use Hq\Controllers\EconomyController;
 use Hq\Controllers\FaultController;
+use Hq\Controllers\GuildsController;
 use Hq\Controllers\InvitationController;
 use Hq\Controllers\ResetController;
+use Hq\Controllers\SettingsController;
 use Hq\Controllers\StaffController;
 
 // Connexion et enrôlement du 2FA. Les POST exigent un jeton CSRF (vérifié par le Router avant les middlewares).
@@ -69,3 +71,17 @@ Router::post('/pannes/joueur/{id}', [FaultController::class, 'request'], ['staff
 Router::post('/pannes/{id}/retirer', [FaultController::class, 'cancel'], ['staff', 'perm:hq.station.fault.request']);
 Router::get('/pannes/{id}/decision', [FaultController::class, 'decisionForm'], ['staff', 'perm:hq.station.fault.approve']);
 Router::post('/pannes/{id}/decision', [FaultController::class, 'decide'], ['staff', 'perm:hq.station.fault.approve']);
+
+// Guildes (0.2-4) : consultation (A) et moderation (B : ressaisie, motif). Le HQ ne touche ni aux membres, ni au stock, ni au registre.
+Router::get('/guildes', [GuildsController::class, 'index'], ['staff', 'perm:hq.guild.view']);
+Router::get('/guildes/{id}', [GuildsController::class, 'show'], ['staff', 'perm:hq.guild.view']);
+Router::post('/guildes/{id}/renommer', [GuildsController::class, 'rename'], ['staff', 'perm:hq.guild.moderate']);
+Router::post('/guildes/{id}/geler', [GuildsController::class, 'freeze'], ['staff', 'perm:hq.guild.moderate']);
+Router::post('/guildes/{id}/degeler', [GuildsController::class, 'unfreeze'], ['staff', 'perm:hq.guild.moderate']);
+
+// Reglages du jeu (0.2-4), classe C : un compte demande, un AUTRE approuve ; l'ecriture verifie que la valeur n'a pas change.
+Router::get('/reglages', [SettingsController::class, 'index'], ['staff', 'perm:hq.settings.view']);
+Router::post('/reglages/demande/{id}/retirer', [SettingsController::class, 'cancel'], ['staff', 'perm:hq.settings.request']);
+Router::get('/reglages/demande/{id}/decision', [SettingsController::class, 'decisionForm'], ['staff', 'perm:hq.settings.approve']);
+Router::post('/reglages/demande/{id}/decision', [SettingsController::class, 'decide'], ['staff', 'perm:hq.settings.approve']);
+Router::post('/reglages/{name}', [SettingsController::class, 'request'], ['staff', 'perm:hq.settings.request']);

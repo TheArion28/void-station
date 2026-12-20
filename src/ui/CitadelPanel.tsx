@@ -76,6 +76,9 @@ export default function CitadelPanel({ view, station, busy, notice, act, onBack 
       </dl>
       {station && <p className="card-note">{tf('citadel.mine', { n: station.metal })}</p>}
 
+      {g.frozen ? (
+        <p className="card-error" role="status">{t('guild.frozen')}</p>
+      ) : (
       <form onSubmit={submit} aria-label={t('citadel.donate.title')}>
         <h3 className="card-sub">{t('citadel.donate.title')}</h3>
         <p className="card-note">{tf('citadel.donate.rules', { cap: c.daily_cap })}</p>
@@ -100,9 +103,10 @@ export default function CitadelPanel({ view, station, busy, notice, act, onBack 
           </>
         )}
       </form>
+      )}
       {notice && <p className={notice === 'guild.done' ? 'card-ok' : 'card-error'} role={notice === 'guild.done' ? 'status' : 'alert'}>{t(notice)}</p>}
 
-      {view?.event && (
+      {view?.event && !g.frozen && (
         <GuildEventBlock event={view.event} stock={c.metal} canInstall={g.can.includes('install')} busy={busy} act={act} />
       )}
 

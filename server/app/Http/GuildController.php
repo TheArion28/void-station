@@ -192,7 +192,7 @@ final class GuildController
                 'already_invited', 'already_requested', 'too_many_requests', 'too_many_invites', 'request_expired',
                 'founder_must_transfer', 'join_closed', 'relay_not_ready', 'insufficient_funds', 'cannot_target_self',
                 'target_not_officer', 'not_a_member', 'donation_cap', 'guild_storage_full', 'idempotency_conflict',
-                'no_guild_event', 'guild_event_expired', 'already_analyzed', 'analyses_missing', 'guild_metal_missing' => 409,
+                'no_guild_event', 'guild_event_expired', 'already_analyzed', 'analyses_missing', 'guild_metal_missing', 'guild_frozen' => 409,
                 default => 500,
             };
             if ($status === 500) {

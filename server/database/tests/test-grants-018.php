@@ -103,9 +103,9 @@ try {
 }
 
 if ($hq) {
-    foreach (['guild_wallets', 'guild_ledger_entries'] as $t) {
-        $deny("$t : lecture refusee au HQ (droits au lot 0.2-4)", fn() => Db::all("SELECT 1 FROM $t LIMIT 0"));
-    }
+    // Depuis 0.2-4 (droits 020) le HQ lit le stock des guildes, jamais leur registre ; il ne modifie rien ici.
+    $allow('guild_wallets : lecture autorisee au HQ (lot 0.2-4)', fn() => Db::all('SELECT 1 FROM guild_wallets LIMIT 0'));
+    $deny('guild_ledger_entries : lecture toujours refusee au HQ', fn() => Db::all('SELECT 1 FROM guild_ledger_entries LIMIT 0'));
     $deny('guild_wallets : modification refusee au HQ', fn() => Db::exec('UPDATE guild_wallets SET metal = metal WHERE guild_id = 0'));
 } else {
     $allow('guild_wallets : lecture', fn() => Db::all('SELECT * FROM guild_wallets LIMIT 0'));

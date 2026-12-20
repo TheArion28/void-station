@@ -36,6 +36,10 @@ final class View
         'reset_created' => 'Réinitialisation approuvée',
         'reset_code' => 'Réinitialisation',
         'reset_password' => 'Nouveau mot de passe',
+        'guilds' => 'Guildes',
+        'guild' => 'Guilde',
+        'settings' => 'Réglages du jeu',
+        'setting_decision' => 'Décision sur un réglage',
     ];
 
     public static function render(string $template, array $vars = [], int $status = 200): string

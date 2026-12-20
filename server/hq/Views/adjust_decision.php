@@ -23,7 +23,7 @@ use App\Security\Csrf;
     <fieldset class="stepup">
       <legend>Votre décision</legend>
       <div class="field">
-        <label><input type="radio" name="decision" value="approve" checked> Approuver (le jeu l’applique dans la minute)</label>
+        <label><input type="radio" name="decision" value="approve" required> Approuver (le jeu l’applique dans la minute)</label>
         <label><input type="radio" name="decision" value="reject"> Refuser</label>
       </div>
     </fieldset>

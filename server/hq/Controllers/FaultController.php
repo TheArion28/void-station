@@ -168,7 +168,11 @@ final class FaultController
             Flash::set(Labels::error('request_invalid'));
             redirect('/pannes');
         }
-        $decision = self::str('decision') === 'reject' ? 'reject' : 'approve';
+        // 0.2-4 : décision explicite. Un champ vide ou inconnu ne vaut jamais approbation.
+        $decision = self::str('decision');
+        if (!in_array($decision, ['approve', 'reject'], true)) {
+            return View::render('fault_decision', ['staff' => $me, 'q' => $q, 'error' => Labels::error('decision_missing')], 422);
+        }
         try {
             StepUp::confirm(self::str('password'), self::str('code'));
             FaultRequests::decide($me, (int) $id, $decision);

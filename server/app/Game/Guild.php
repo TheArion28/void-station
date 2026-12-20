@@ -85,8 +85,8 @@ final class Guild
             'event' => null,
         ];
         $m = Db::one(
-            "SELECT g.id, g.name, g.join_mode, m.role FROM guild_members m JOIN guilds g ON g.id = m.guild_id
-             WHERE m.user_id = ? AND g.status = 'active'",
+            "SELECT g.id, g.name, g.join_mode, g.status, m.role FROM guild_members m JOIN guilds g ON g.id = m.guild_id
+             WHERE m.user_id = ? AND g.status IN ('active', 'frozen')",
             [$uid]
         );
         if ($m === null) {
@@ -126,8 +126,10 @@ final class Guild
         $out['event'] = GuildEvents::view($uid, $gid);
         $out['guild'] = [
             'id' => $gid, 'name' => (string) $m['name'], 'mode' => (string) $m['join_mode'], 'role' => $role,
+            // 0.2-4 : guilde gelée par la modération : plus aucune action permise (quitter reste possible)
+            'frozen' => $m['status'] === 'frozen',
             'members' => $members, 'max_members' => $s['guild_max_members'], 'pending' => $pending, 'log' => $log,
-            'can' => array_values(array_filter(
+            'can' => $m['status'] === 'frozen' ? [] : array_values(array_filter(
                 ['invite', 'answer', 'cancel', 'kick_member', 'kick_officer', 'set_role', 'transfer', 'set_mode', 'install'],
                 static fn (string $a): bool => GuildRules::can($role, $a)
             )),
@@ -311,7 +313,7 @@ final class Guild
     public static function leave(int $uid): void
     {
         self::tx(function () use ($uid): void {
-            [$gid, $role] = self::lockMine($uid);
+            [$gid, $role] = self::lockMine($uid, true); // quitter reste possible dans une guilde gelée
             if ($role === 'founder') {
                 $n = (int) Db::val('SELECT COUNT(*) FROM guild_members WHERE guild_id = ?', [$gid]);
                 if ($n > 1) {
@@ -515,12 +517,18 @@ final class Guild
         Db::exec('INSERT INTO guild_log (guild_id, action, actor_id, target_id, detail) VALUES (?, ?, ?, ?, ?)', [$gid, $action, $actor, $target, $detail]);
     }
 
-    /** @return array{id:int|string, join_mode:string} */
-    private static function lockGuild(int $gid): array
+    /**
+     * Verrouille une guilde active. Une guilde gelée par la modération (0.2-4) refuse toute action (`guild_frozen`), sauf quand
+     * $allowFrozen est vrai (quitter la guilde reste toujours possible). @return array{id:int|string, join_mode:string}
+     */
+    private static function lockGuild(int $gid, bool $allowFrozen = false): array
     {
-        $g = Db::one("SELECT id, join_mode FROM guilds WHERE id = ? AND status = 'active' FOR UPDATE", [$gid]);
+        $g = Db::one("SELECT id, join_mode, status FROM guilds WHERE id = ? AND status IN ('active', 'frozen') FOR UPDATE", [$gid]);
         if ($g === null) {
             throw new GameException('guild_not_found');
+        }
+        if ($g['status'] === 'frozen' && !$allowFrozen) {
+            throw new GameException('guild_frozen');
         }
         return $g;
     }
@@ -529,13 +537,13 @@ final class Guild
      * Guilde du joueur, verrouillée (la guilde d'abord, puis la ligne du membre ; relu après le verrou : un départ concurrent
      * est vu). @return array{0:int,1:string}
      */
-    private static function lockMine(int $uid): array
+    private static function lockMine(int $uid, bool $allowFrozen = false): array
     {
         $gid = Db::val('SELECT guild_id FROM guild_members WHERE user_id = ?', [$uid]);
         if ($gid === null || $gid === false) {
             throw new GameException('not_in_guild');
         }
-        self::lockGuild((int) $gid);
+        self::lockGuild((int) $gid, $allowFrozen);
         $role = Db::val('SELECT role FROM guild_members WHERE user_id = ? AND guild_id = ? FOR UPDATE', [$uid, (int) $gid]);
         if ($role === null || $role === false) {
             throw new GameException('not_in_guild');

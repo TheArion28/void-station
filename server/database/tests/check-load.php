@@ -15,6 +15,11 @@ foreach ([
     \Hq\Controllers\DashboardController::class,
     \Hq\Controllers\StaffController::class,
     \Hq\Controllers\FaultController::class,
+    // 0.2-4 : HQ des guildes et des reglages
+    \Hq\Controllers\GuildsController::class,
+    \Hq\Controllers\SettingsController::class,
+    \Hq\Security\GuildModeration::class,
+    \Hq\Security\TunableRequests::class,
     \Hq\Security\AdjustmentRequests::class,
     \Hq\Security\EconomyStats::class,
     \Hq\Security\FaultRequests::class,

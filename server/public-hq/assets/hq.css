@@ -5,13 +5,13 @@ a { color: var(--warn); }
 code { font: 13px ui-monospace, Consolas, monospace; background: rgba(255,255,255,.06); padding: 1px 5px; border-radius: 4px; word-break: break-all; }
 .top { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 10px 20px; background: var(--panel); border-bottom: 1px solid var(--line); }
 .brand { letter-spacing: .12em; color: var(--accent); }
-.top nav { display: flex; gap: 14px; flex: 1; }
+.top nav { display: flex; flex-wrap: wrap; gap: 6px 14px; flex: 1; } /* 0.2-4 : 8 liens, retour a la ligne sur mobile */
 .logout { display: flex; align-items: center; gap: 10px; margin: 0; }
 .who { color: var(--muted); font-size: 13px; }
 .page { max-width: 1100px; margin: 0 auto; padding: 24px 20px 60px; }
 h1 { margin: 0 0 16px; font-size: 22px; letter-spacing: .04em; }
 h2 { margin: 0 0 10px; font-size: 14px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
-.card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 16px 18px; margin-bottom: 16px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 16px 18px; margin-bottom: 16px; overflow-x: auto; } /* tableaux larges : defilement dans la carte */
 .card.narrow { max-width: 420px; margin: 40px auto; }
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
 .grid .card { margin: 0; }

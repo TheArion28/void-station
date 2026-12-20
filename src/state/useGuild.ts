@@ -20,6 +20,7 @@ const GUILD_ERRORS: Record<string, StringId> = {
   request_expired: 'guild.err.expired',
   request_not_found: 'guild.err.not_found',
   guild_not_found: 'guild.err.guild_not_found',
+  guild_frozen: 'guild.err.frozen',
   founder_must_transfer: 'guild.err.founder_must_transfer',
   join_closed: 'guild.err.join_closed',
   forbidden_role: 'guild.err.forbidden',

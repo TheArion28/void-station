@@ -108,11 +108,14 @@ try {
 }
 
 if ($hq) {
-    foreach ($tables as $t) {
-        $deny("$t : lecture refusee au HQ (droits au lot 0.2-4)", fn() => Db::all("SELECT 1 FROM $t LIMIT 0"));
+    // Depuis 0.2-4 (droits 020) le HQ lit les guildes et les reglages ; le detail de ses droits est teste par test-grants-020.
+    foreach (['game_tunables', 'guilds', 'guild_members', 'guild_log'] as $t) {
+        $allow("$t : lecture autorisee au HQ (moderation, lot 0.2-4)", fn() => Db::all("SELECT 1 FROM $t LIMIT 0"));
     }
-    $deny('guilds : modification refusee au HQ', fn() => Db::exec('UPDATE guilds SET name = name WHERE id = 0'));
-    $deny('game_tunables : modification refusee au HQ (page des reglages au lot 0.2-4)', fn() => Db::exec('UPDATE game_tunables SET int_value = int_value WHERE name = \'x\''));
+    $deny('guild_requests : lecture toujours refusee au HQ', fn() => Db::all('SELECT 1 FROM guild_requests LIMIT 0'));
+    $deny('guilds : le HQ ne change jamais le createur', fn() => Db::exec('UPDATE guilds SET created_by = created_by WHERE id = 0'));
+    $deny('game_tunables : le HQ ne change jamais les bornes', fn() => Db::exec('UPDATE game_tunables SET min_value = min_value WHERE name = \'x\''));
+    $deny('guild_members : le HQ ne touche pas aux membres', fn() => Db::exec('DELETE FROM guild_members WHERE user_id = 0'));
 } else {
     foreach ($tables as $t) {
         $allow("$t : lecture", fn() => Db::all("SELECT * FROM $t LIMIT 0"));

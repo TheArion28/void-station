@@ -37,7 +37,39 @@ final class Labels
         'hq.station.fault.view' => 'Consulter les pannes de réacteur',
         'hq.station.fault.request' => 'Demander une panne de réacteur (ressaisie, puis approbation par un autre compte)',
         'hq.station.fault.approve' => 'Approuver ou refuser une panne de réacteur demandée par un autre compte',
+        'hq.guild.view' => 'Consulter les guildes, leurs membres, leur stock et leur historique',
+        'hq.guild.moderate' => 'Renommer, geler ou dégeler une guilde (ressaisie du mot de passe et du code, motif)',
+        'hq.settings.view' => 'Consulter les réglages du jeu',
+        'hq.settings.request' => 'Demander le changement d’un réglage du jeu (ressaisie, puis approbation par un autre compte)',
+        'hq.settings.approve' => 'Approuver ou refuser le changement d’un réglage demandé par un autre compte',
     ];
+
+    private const GUILD_STATUS = ['active' => 'Active', 'frozen' => 'Gelée', 'dissolved' => 'Dissoute'];
+    private const GUILD_MODE = ['open' => 'Libre', 'invite' => 'Sur invitation', 'request' => 'Sur demande'];
+    private const GUILD_ROLE = ['founder' => 'Fondateur', 'officer' => 'Officier', 'member' => 'Membre'];
+    private const GUILD_EVENT = ['open' => 'En cours', 'succeeded' => 'Réussi', 'failed' => 'Échoué'];
+    private const GUILD_UNLOCK = ['emblem_reactor' => 'Emblème « Cœur rallumé »', 'storage_bonus' => 'Stock agrandi'];
+    private const GUILD_ACTION = [
+        'created' => 'Fondation', 'joined' => 'Entrée', 'left' => 'Départ', 'kicked' => 'Exclusion', 'invited' => 'Invitation',
+        'requested' => 'Demande d’entrée', 'accepted' => 'Acceptation', 'declined' => 'Refus', 'cancelled' => 'Annulation',
+        'role_changed' => 'Changement de rôle', 'founder_transferred' => 'Transmission du rôle de fondateur', 'mode_changed' => 'Mode d’entrée',
+        'dissolved' => 'Dissolution', 'event_opened' => 'Événement ouvert', 'event_succeeded' => 'Événement réussi',
+        'event_failed' => 'Événement échoué', 'renamed' => 'Renommée par la modération', 'frozen' => 'Gelée par la modération',
+        'unfrozen' => 'Dégelée par la modération',
+    ];
+    private const TUNABLE = [
+        'guild_create_cost' => 'Coût de création d’une guilde (métal)',
+        'guild_max_members' => 'Membres au plus par guilde',
+        'guild_donation_daily_cap' => 'Dons au plus par joueur et par 24 h (métal)',
+        'guild_metal_cap' => 'Capacité du stock d’une guilde (métal)',
+        'guild_reactor_base' => 'Réacteur : métal pour un membre actif',
+        'guild_reactor_step' => 'Réacteur : métal par membre actif en plus',
+        'guild_reactor_days' => 'Réacteur : durée de l’événement (jours)',
+        'guild_reactor_min_age_days' => 'Réacteur : âge minimal de la guilde (jours)',
+        'guild_reactor_retry_hours' => 'Réacteur : délai avant un nouvel essai (heures)',
+        'guild_reactor_storage_bonus' => 'Réacteur : stock ajouté en cas de réussite (métal)',
+    ];
+    private const TUNABLE_STATUS = ['approved' => 'Appliqué', 'rejected' => 'Refusé', 'cancelled' => 'Retiré', 'stale' => 'Périmé (valeur changée entre-temps)'];
 
     private const PLAYER_STATUS = ['active' => 'actifs', 'pending' => 'en attente', 'suspended' => 'suspendus'];
     private const MAIL_STATUS = ['pending' => 'en attente', 'sending' => 'en cours', 'sent' => 'envoyés', 'failed' => 'en échec'];
@@ -77,6 +109,7 @@ final class Labels
         'request_pending' => 'Une demande de changement de grade est déjà en attente pour ce compte.',
         'reason_invalid' => 'Indiquez un motif d’au moins 5 caractères.',
         'request_invalid' => 'Demande introuvable, déjà traitée ou non modifiable par vous.',
+        'decision_missing' => 'Choisissez « Approuver » ou « Refuser ».',
         'expired' => 'La demande a expiré.',
         'same_person' => 'La demande doit être traitée par un autre compte que celui qui l’a déposée.',
         'requester_inactive' => 'Le demandeur n’est plus actif : la demande ne peut pas être approuvée.',
@@ -97,6 +130,18 @@ final class Labels
         'reset_invalid' => 'Réinitialisation invalide, expirée ou déjà utilisée.',
         'fault_open' => 'Une panne est déjà en cours ou demandée pour ce joueur : attendez qu’elle soit terminée.',
         'bg_protected' => 'Le compte de secours ne se gère que par la commande SSH sur le serveur.',
+        'guild_invalid' => 'Guilde introuvable ou dissoute.',
+        'guild_name_invalid' => 'Nom refusé : 3 à 24 caractères (lettres, chiffres, espaces, apostrophes, traits d’union), pas un nom réservé.',
+        'guild_name_taken' => 'Ce nom de guilde est déjà pris.',
+        'guild_same_name' => 'La guilde porte déjà ce nom.',
+        'guild_already_frozen' => 'La guilde est déjà gelée.',
+        'guild_not_frozen' => 'La guilde n’est pas gelée.',
+        'setting_invalid' => 'Réglage inconnu.',
+        'setting_value_invalid' => 'Valeur invalide : un nombre entier.',
+        'setting_out_of_range' => 'Valeur hors des bornes de ce réglage.',
+        'setting_same_value' => 'Le réglage a déjà cette valeur.',
+        'setting_pending' => 'Une demande est déjà en attente pour ce réglage.',
+        'setting_stale' => 'Le réglage a changé depuis la demande : rien n’a été écrit, la demande est périmée.',
     ];
 
     private const BG_STATE = ['sealed' => 'Scellé (prêt à servir)', 'open' => 'OUVERT', 'used' => 'Consommé : rotation nécessaire'];
@@ -195,5 +240,45 @@ final class Labels
             return 'Montant invalide : un entier non nul, ' . AdjustmentRules::MAX . ' au maximum en valeur absolue.';
         }
         return self::ERRORS[$code] ?? 'Action refusée.';
+    }
+
+    public static function guildStatus(string $s): string
+    {
+        return self::GUILD_STATUS[$s] ?? $s;
+    }
+
+    public static function guildMode(string $s): string
+    {
+        return self::GUILD_MODE[$s] ?? $s;
+    }
+
+    public static function guildRole(string $s): string
+    {
+        return self::GUILD_ROLE[$s] ?? $s;
+    }
+
+    public static function guildEvent(string $s): string
+    {
+        return self::GUILD_EVENT[$s] ?? $s;
+    }
+
+    public static function guildUnlock(string $s): string
+    {
+        return self::GUILD_UNLOCK[$s] ?? $s;
+    }
+
+    public static function guildAction(string $s): string
+    {
+        return self::GUILD_ACTION[$s] ?? $s;
+    }
+
+    public static function tunable(string $s): string
+    {
+        return self::TUNABLE[$s] ?? $s;
+    }
+
+    public static function tunableStatus(string $s): string
+    {
+        return self::TUNABLE_STATUS[$s] ?? $s;
     }
 }

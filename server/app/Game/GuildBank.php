@@ -36,8 +36,12 @@ final class GuildBank
         }
         $gid = (int) $gid;
         // Ordre des verrous : station (déjà pris), guilde, membre, portefeuille du joueur, stock de la guilde
-        if (!Db::val("SELECT id FROM guilds WHERE id = ? AND status = 'active' FOR UPDATE", [$gid])) {
+        $st = Db::val("SELECT status FROM guilds WHERE id = ? AND status IN ('active', 'frozen') FOR UPDATE", [$gid]);
+        if ($st === null || $st === false) {
             throw new GameException('not_in_guild');
+        }
+        if ($st === 'frozen') {
+            throw new GameException('guild_frozen'); // 0.2-4 : gelée par la modération
         }
         if (!Db::val('SELECT 1 FROM guild_members WHERE user_id = ? AND guild_id = ? FOR UPDATE', [$uid, $gid])) {
             throw new GameException('not_in_guild'); // exclu ou parti entre-temps

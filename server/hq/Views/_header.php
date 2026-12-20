@@ -34,6 +34,12 @@ $staff = $staff ?? null;
 <?php if (Rbac::can('hq.station.fault.view')): ?>
     <a href="/pannes">Pannes</a>
 <?php endif; ?>
+<?php if (Rbac::can('hq.guild.view')): ?>
+    <a href="/guildes">Guildes</a>
+<?php endif; ?>
+<?php if (Rbac::can('hq.settings.view')): ?>
+    <a href="/reglages">Réglages</a>
+<?php endif; ?>
 <?php if (Rbac::can('hq.audit.view')): ?>
     <a href="/journal">Journal</a>
 <?php endif; ?>

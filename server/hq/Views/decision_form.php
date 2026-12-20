@@ -22,7 +22,7 @@ use App\Security\Csrf;
     <fieldset class="stepup">
       <legend>Votre décision</legend>
       <div class="field">
-        <label><input type="radio" name="decision" value="approve" checked> Approuver (les sessions du compte se ferment)</label>
+        <label><input type="radio" name="decision" value="approve" required> Approuver (les sessions du compte se ferment)</label>
         <label><input type="radio" name="decision" value="reject"> Refuser</label>
       </div>
     </fieldset>

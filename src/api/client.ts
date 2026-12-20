@@ -91,6 +91,8 @@ export type GuildInfo = {
   pending: GuildPending[]
   log: GuildLogEntry[]
   can: GuildAction[]
+  // 0.2-4 : guilde gelée par la modération du HQ : « can » est vide, seul « quitter » reste possible
+  frozen: boolean
 }
 // CITADEL (0.2-2) : stock de la guilde et dons. Le client choisit le montant de SON don et un identifiant de requête ; le serveur
 // décide du plafond journalier, de la capacité et du solde. null hors guilde.

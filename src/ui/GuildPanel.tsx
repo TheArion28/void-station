@@ -23,7 +23,7 @@ const ROLE_TEXT: Record<GuildMember['role'], StringId> = { founder: 'guild.role.
 function logText(e: GuildLogEntry): string {
   const vars = { actor: e.actor ?? t('guild.someone'), target: e.target ?? t('guild.someone') }
   const id = `guild.log.${e.action}`
-  const known = ['created', 'joined', 'accepted', 'left', 'kicked', 'invited', 'requested', 'declined', 'cancelled', 'role_changed', 'founder_transferred', 'mode_changed', 'dissolved']
+  const known = ['created', 'joined', 'accepted', 'left', 'kicked', 'invited', 'requested', 'declined', 'cancelled', 'role_changed', 'founder_transferred', 'mode_changed', 'dissolved', 'renamed', 'frozen', 'unfrozen']
   return known.includes(e.action) ? tf(id as StringId, vars) : t('guild.log.other')
 }
 
@@ -172,6 +172,7 @@ function Member({ g, busy, act, username }: { g: GuildInfo; busy: boolean; act: 
 
   return (
     <>
+      {g.frozen && <p className="card-error" role="status">{t('guild.frozen')}</p>}
       <p className="card-note">{tf('guild.members', { n: g.members.length, max: g.max_members })} · {t(MODE_TEXT[g.mode])} · {t(ROLE_TEXT[g.role])}</p>
       <ul className="guild-list" aria-label={t('guild.title')}>
         {g.members.map((m) => {

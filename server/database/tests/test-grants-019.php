@@ -102,9 +102,11 @@ try {
 }
 $tables = ['guild_events', 'guild_event_analyses', 'guild_unlocks'];
 if ($hq) {
-    foreach ($tables as $t) {
-        $deny("$t : lecture refusee au HQ (droits au lot 0.2-4)", fn() => Db::all("SELECT 1 FROM $t LIMIT 0"));
-    }
+    // Depuis 0.2-4 (droits 020) le HQ lit les evenements et les deblocages, pas les analyses ; il ne modifie rien ici.
+    $allow('guild_events : lecture autorisee au HQ (lot 0.2-4)', fn() => Db::all('SELECT 1 FROM guild_events LIMIT 0'));
+    $allow('guild_unlocks : lecture autorisee au HQ (lot 0.2-4)', fn() => Db::all('SELECT 1 FROM guild_unlocks LIMIT 0'));
+    $deny('guild_event_analyses : lecture toujours refusee au HQ', fn() => Db::all('SELECT 1 FROM guild_event_analyses LIMIT 0'));
+    $deny('guild_events : modification refusee au HQ', fn() => Db::exec('UPDATE guild_events SET status = status WHERE id = 0'));
 } else {
     foreach ($tables as $t) {
         $allow("$t : lecture", fn() => Db::all("SELECT * FROM $t LIMIT 0"));

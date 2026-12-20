@@ -226,8 +226,12 @@ final class GuildEvents
         if ($gid === null || $gid === false) {
             throw new GameException('not_in_guild');
         }
-        if (!Db::val("SELECT id FROM guilds WHERE id = ? AND status = 'active' FOR UPDATE", [(int) $gid])) {
+        $st = Db::val("SELECT status FROM guilds WHERE id = ? AND status IN ('active', 'frozen') FOR UPDATE", [(int) $gid]);
+        if ($st === null || $st === false) {
             throw new GameException('not_in_guild');
+        }
+        if ($st === 'frozen') {
+            throw new GameException('guild_frozen'); // 0.2-4 : gelée par la modération
         }
         $role = Db::val('SELECT role FROM guild_members WHERE user_id = ? AND guild_id = ? FOR UPDATE', [$uid, (int) $gid]);
         if ($role === null || $role === false) {

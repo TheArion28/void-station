@@ -176,6 +176,37 @@ describe('guildes (0.2-1)', () => {
     await screen.findByText('Guilde', { selector: 'summary' })
   })
 
+  it('guilde gelée (0.2-4) : bandeau, aucune action, quitter reste possible ; historique de modération en français', async () => {
+    const log = [
+      { action: 'frozen', actor: null, target: null, detail: 'hq', at: 3 },
+      { action: 'renamed', actor: null, target: null, detail: 'hq', at: 2 },
+    ]
+    const mock = setup(INSIDE('member', [], MEMBERS.map((m, i) => (i === 2 ? { ...m, username: 'Dorian' } : i === 0 ? { ...m, username: 'Zoé' } : m)), { frozen: true, log }))
+    mock.state.guild!.next['/api/guild/leave'] = { status: 200, body: OUTSIDE() }
+    const App = await loadApp()
+    const user = userEvent.setup()
+    render(<App />)
+    const box = await guildBox()
+    expect(box.getByText(/^Guilde gelée par la modération/)).toBeTruthy()
+    expect(box.queryByLabelText('Pseudo du joueur')).toBeNull()
+    expect(box.queryByRole('button', { name: 'Exclure' })).toBeNull()
+    expect(box.getByText('La modération a gelé la guilde.')).toBeTruthy()
+    expect(box.getByText('La modération a renommé la guilde.')).toBeTruthy()
+    expect(document.body.textContent).not.toMatch(/\bhq\b/) // le détail technique du serveur n'est jamais affiché
+    await user.click(box.getByRole('button', { name: 'Quitter la guilde' }))
+    await user.click(box.getByRole('button', { name: 'Confirmer : Quitter la guilde' }))
+    await waitFor(() => expect(mock.state.guildBodies).toEqual([{ path: '/api/guild/leave', body: {} }]))
+  })
+
+  it('guilde non gelée : aucun bandeau de gel', async () => {
+    setup(INSIDE('founder', FOUNDER_CAN, MEMBERS, { frozen: false }))
+    const App = await loadApp()
+    render(<App />)
+    const box = await guildBox()
+    expect(box.getByLabelText('Pseudo du joueur')).toBeTruthy()
+    expect(box.queryByText(/^Guilde gelée/)).toBeNull()
+  })
+
   it('recherche : rejoindre (libre), demander (sur demande), rien pour « sur invitation » ou complète', async () => {
     const mock = setup(OUTSIDE())
     mock.state.guild!.search = {
